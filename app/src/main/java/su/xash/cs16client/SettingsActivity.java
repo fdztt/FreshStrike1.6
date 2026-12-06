@@ -7,7 +7,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -92,28 +91,32 @@ public class SettingsActivity extends Activity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		// A7 build 136 (item 1): coming back from the Steam sign-in screen
-		// must show the new state right away (signed in / signed out)
+		// build 74: coming back from Chrome must show the new state right
+		// away (signed in / signed out)
 		refreshSteam();
 	}
 
 	// ------------------------------------------------------------------
-	// A7 build 136 (item 1): the Steam account card. Reads the same file
-	// the sign-in screen writes ( <basedir>/<gamedir>/friends/steamid.txt )
-	// and shows "Steam ID: ..." with the Steam logo; tapping the card or
-	// the button opens su.xash.engine.SteamFriendsActivity (the WebView
-	// login/friends screen) with the pinned base dir + gamedir, exactly
-	// like the engine's "steamfriends" command does in-game.
+	// build 74: Steam account card - OpenID proof only. The card shows the
+	// Steam ID written by the OpenID flow into
+	// <basedir>/<gamedir>/friends/steamid.txt. The single action opens
+	// Chrome to prove account ownership; there is no manual ID entry and
+	// no in-app browser. If the user does not finish, the flow fails.
 	// ------------------------------------------------------------------
 	private TextView mSteamIdLine;
+	private View steamSignIn;
+	private View steamSignOut;
 
 	private void refreshSteam() {
 		mSteamIdLine = (TextView) findViewById( R.id.settings_steam_id );
 		TextView title = (TextView) findViewById( R.id.settings_steam_title );
+		steamSignIn = findViewById( R.id.settings_steam_openid );
+		steamSignOut = findViewById( R.id.settings_steam_signout );
 
 		String id = readSteamId();
+		boolean signedIn = id.length() > 0;
 
-		if( id.length() > 0 ) {
+		if( signedIn ) {
 			title.setText( R.string.settings_steam_signed );
 			mSteamIdLine.setText( "Steam ID: " + id );
 		} else {
@@ -121,53 +124,50 @@ public class SettingsActivity extends Activity {
 			mSteamIdLine.setText( R.string.settings_steam_hint );
 		}
 
+		// build 75: one action at a time - sign in when signed out,
+		// log out when signed in
+		if( steamSignIn != null )
+			steamSignIn.setVisibility( signedIn ? View.GONE : View.VISIBLE );
+		if( steamSignOut != null )
+			steamSignOut.setVisibility( signedIn ? View.VISIBLE : View.GONE );
+
 		android.util.Log.i( "Settings",
-			"[A7] build136: settings steam card " + ( id.length() > 0 ? ("id " + id) : "not signed in" ));
+			"[A7] build75: settings steam card " + ( signedIn ? ("id " + id) : "not signed in" ));
 	}
 
-	private View.OnClickListener steamOpenListener = new View.OnClickListener() {
-		@Override
-		public void onClick( View v ) {
-			openSteamScreen();
-		}
-	};
-
-	// wired from onCreate after the views exist (the card + the button
-	// both open the same screen, and the listener hooks are attached in
-	// onCreate so the layout ids are guaranteed present)
 	void bindSteamViews() {
-		findViewById( R.id.settings_steam_card ).setOnClickListener( steamOpenListener );
-		findViewById( R.id.settings_steam_open ).setOnClickListener( steamOpenListener );
-
-		// A7 build 146 (round 146 item 2, user: connect from the LAUNCHER
-		// "without browser"): inline ID row + Connect button run the
-		// WebViewless su.xash.engine.SteamIdConnect helper - writes the
-		// same friends/steamid.txt + name/photo files the sign-in screen
-		// and the friends screen do, no Chrome hand-off, no API key
-		steamIdInput = (EditText) findViewById( R.id.settings_steam_id_input );
+		// build 75: OpenID proof is the only Steam sign-in. Chrome opens,
+		// the account owner completes the login, the local listener
+		// verifies it. Log out restores the pre-sign-in player name.
 		steamStatus = (TextView) findViewById( R.id.settings_steam_status );
-		findViewById( R.id.settings_steam_connect ).setOnClickListener(
-			new View.OnClickListener() {
-				@Override
-				public void onClick( View v ) {
-					connectBySteamId();
-				}
-			});
+		steamSignIn = findViewById( R.id.settings_steam_openid );
+		steamSignOut = findViewById( R.id.settings_steam_signout );
 
-		// A7 build 147 (round 147 item 5, user: "Steam OpenID sign-in as
-		// anti-steal proof", BOTH PC and Android): browser -> 127.0.0.1
-		// redirect catch -> keyless check_authentication verification
-		// (NO Steam Web API key), then the same connect-by-id write path
-		findViewById( R.id.settings_steam_openid ).setOnClickListener(
+		steamSignIn.setOnClickListener(
 			new View.OnClickListener() {
 				@Override
 				public void onClick( View v ) {
 					signInWithSteam();
 				}
 			});
+
+		steamSignOut.setOnClickListener(
+			new View.OnClickListener() {
+				@Override
+				public void onClick( View v ) {
+					signOutOfSteam();
+				}
+			});
 	}
 
-	private EditText steamIdInput;
+	// build 75: remove the Steam identity and put the original name back.
+	// The in-game menu applies it on its next frame.
+	private void signOutOfSteam() {
+		SteamIdConnect.signOut( gameRoot());
+		refreshSteam();
+		showSteamStatus( "Signed out - your original player name is back." );
+	}
+
 	private TextView steamStatus;
 
 	// <basedir>/<gamedir> for the game currently picked in the launcher
@@ -191,36 +191,6 @@ public class SettingsActivity extends Activity {
 		return game == 1 ? "valve" : ( game == 2 ? "czero" : "cstrike" );
 	}
 
-	private void connectBySteamId() {
-		String raw = steamIdInput.getText() != null ? steamIdInput.getText().toString() : "";
-		if( raw.trim().isEmpty()) {
-			showSteamStatus( "Type the Steam ID of the account first" );
-			return;
-		}
-
-		steamIdInput.setEnabled( false );
-		showSteamStatus( "Connecting ..." );
-
-		SteamIdConnect.connect( gameRoot(), raw, new SteamIdConnect.Listener() {
-			@Override
-			public void onStatus( String status ) {
-				showSteamStatus( status );
-			}
-
-			@Override
-			public void onConnected( String steamId64, String persona, boolean changed ) {
-				refreshSteam(); // card title + ID line pick the new id up
-				if( changed )
-					steamIdInput.setText( "" );
-			}
-
-			@Override
-			public void onDone( boolean ok ) {
-				steamIdInput.setEnabled( true ); // failed lookup unblocks too
-			}
-		});
-	}
-
 	private void showSteamStatus( String text ) {
 		if( steamStatus == null )
 			return;
@@ -228,13 +198,12 @@ public class SettingsActivity extends Activity {
 		steamStatus.setVisibility( text != null && !text.isEmpty() ? View.VISIBLE : View.GONE );
 	}
 
-	// round 147 item 5: OpenID proof sign-in - the browser proves the
-	// account ownership, the local listener verifies it keylessly and the
-	// verified id lands in the SAME connect-by-id write path (account
-	// files + identity vault merge from round 147 item 6)
+	// build 74: OpenID proof sign-in - Chrome proves the account ownership,
+	// the local listener verifies it keylessly and the verified id lands in
+	// the account files. No manual ID and no in-app browser; if the proof is
+	// not completed the flow fails and reports it.
 	private void signInWithSteam() {
-		steamIdInput.setEnabled( false );
-		showSteamStatus( "Opening Steam sign-in in your browser ..." );
+		showSteamStatus( "Opening Chrome for the Steam sign-in ..." );
 
 		SteamOpenId.start( this, gameRoot(), new SteamIdConnect.Listener() {
 			@Override
@@ -245,44 +214,14 @@ public class SettingsActivity extends Activity {
 			@Override
 			public void onConnected( String steamId64, String persona, boolean changed ) {
 				refreshSteam(); // card title + ID line pick the new id up
-				if( changed )
-					steamIdInput.setText( "" );
 			}
 
 			@Override
 			public void onDone( boolean ok ) {
-				steamIdInput.setEnabled( true ); // failed proof unblocks too
+				if( ok )
+					showSteamStatus( "Steam account connected." );
 			}
 		});
-	}
-
-	private void openSteamScreen() {
-		try {
-			int game = getSharedPreferences( "MainActivity", MODE_PRIVATE )
-				.getInt( "selected_game", 0 );
-			String gamedir = game == 1 ? "valve" : ( game == 2 ? "czero" : "cstrike" );
-
-			File root;
-			try {
-				root = android.os.Environment.getExternalStorageDirectory();
-				if( root == null )
-					throw new IllegalStateException();
-			} catch( Throwable t ) {
-				root = new File( "/storage/emulated/0" );
-			}
-			File xash = new File( root, "xash" );
-
-			Intent i = new Intent( this, su.xash.engine.SteamFriendsActivity.class )
-				.putExtra( "basedir", xash.getAbsolutePath() )
-				.putExtra( "gamedir", gamedir );
-			startActivity( i );
-		} catch( Throwable t ) {
-			// the sign-in screen was missing from this app's manifest before
-			// build 136 - report instead of dying silently
-			android.util.Log.e( "Settings",
-				"[A7] build136: steam screen failed to open: " + t );
-			Toast.makeText( this, "Steam sign-in screen unavailable", Toast.LENGTH_SHORT ).show();
-		}
 	}
 
 	// friends/steamid.txt under the currently selected game dir, trimmed

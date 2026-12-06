@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- build 116 style pass: soft top-down gradient behind the top bar -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:startColor="#1A1E27"
-        android:endColor="#14171E" />
-    <solid android:color="#14171E" />
-</shape>
+<!-- build 72 frosted-glass rebuild: translucent top bar + white hairline -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#CC0E1728"
+                android:endColor="#99070C16" />
+        </shape>
+    </item>
+    <item
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#40FFFFFF"
+                android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

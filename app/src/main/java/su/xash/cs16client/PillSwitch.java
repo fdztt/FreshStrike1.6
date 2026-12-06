@@ -110,7 +110,7 @@ public class PillSwitch extends View {
 			return;
 		float r = h / 2f;
 		// track: visible dark gray OFF -> coral ON
-		trackPaint.setColor( blend( 0xFF3A404D, 0xFFEA6C63, progress ));
+		trackPaint.setColor( blend( 0xFF2A3850, 0xFF38BDF8, progress ));
 		trackRect.set( 0, 0, w, h );
 		canvas.drawRoundRect( trackRect, r, r, trackPaint );
 		// thumb: white circle, slides left/right

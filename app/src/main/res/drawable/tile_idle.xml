@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- build 116 chooser: unselected game tile -->
+<!-- build 72 frosted-glass rebuild: idle segment - smoked glass -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="#2C3340" />
+            <corners android:radius="16dp" />
+            <solid android:color="#CC1A2740" />
             <stroke
                 android:width="1dp"
-                android:color="#39414F" />
+                android:color="#66FFFFFF" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="#1D212A" />
+            <corners android:radius="16dp" />
+            <solid android:color="#99121C2E" />
             <stroke
                 android:width="1dp"
-                android:color="#2A303B" />
+                android:color="#33FFFFFF" />
         </shape>
     </item>
 </selector>

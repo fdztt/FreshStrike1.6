@@ -53,13 +53,17 @@ final class TabBar {
 		TextView label = (TextView) a.findViewById( labelId );
 		if( icon != null ) {
 			icon.setImageResource( on ? whiteIcon : grayIcon );
-			if( on )
+			if( on ) {
 				icon.setBackgroundResource( R.drawable.tab_active_bg );
-			else
+				// build 69 launcher redesign: white glyph on the blue pill
+				icon.setColorFilter( 0xFFFFFFFF );
+			} else {
 				icon.setBackground( null );
+				icon.clearColorFilter();
+			}
 		}
 		if( label != null ) {
-			label.setTextColor( on ? 0xFFE8ECF4 : 0xFF7E8CA0 );
+			label.setTextColor( on ? 0xFFF8FAFC : 0xFF6B7C93 );
 			label.setTypeface( null, on ? Typeface.BOLD : Typeface.NORMAL );
 		}
 	}

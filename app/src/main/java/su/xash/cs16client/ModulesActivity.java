@@ -104,8 +104,8 @@ public class ModulesActivity extends Activity {
 			? R.drawable.btn_gold : R.drawable.btn_neutral );
 		targetValve.setBackgroundResource( cs
 			? R.drawable.btn_neutral : R.drawable.btn_gold );
-		targetCstrike.setTextColor( cs ? 0xFFFFFFFF : 0xFFAEB7C6 );
-		targetValve.setTextColor( cs ? 0xFFAEB7C6 : 0xFFFFFFFF );
+		targetCstrike.setTextColor( cs ? 0xFF7DD3FC : 0xFFA8B6CC );
+		targetValve.setTextColor( cs ? 0xFFA8B6CC : 0xFF7DD3FC );
 		refresh();
 		renderCatalog();
 	}
@@ -142,7 +142,7 @@ public class ModulesActivity extends Activity {
 
 		TextView name = new TextView( this );
 		name.setText( e.base );
-		name.setTextColor( 0xFFE8ECF4 );
+		name.setTextColor( 0xFFF8FAFC );
 		name.setTextSize( 15 );
 		name.setTypeface( null, Typeface.BOLD );
 		col.addView( name );
@@ -152,7 +152,7 @@ public class ModulesActivity extends Activity {
 			? "AMXX module" : "Metamod plugin" )
 			+ "  \u00b7  " + ( e.abi != null ? e.abi : "-" )
 			+ ( e.present ? "" : "  \u00b7  missing .so" ));
-		sub.setTextColor( e.present ? 0xFF7E8CA0 : 0xFFFF6B61 );
+		sub.setTextColor( e.present ? 0xFFA8B6CC : 0xFFFB7185 );
 		sub.setTextSize( 12 );
 		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
 			LinearLayout.LayoutParams.MATCH_PARENT,
@@ -165,7 +165,7 @@ public class ModulesActivity extends Activity {
 
 		TextView remove = new TextView( this );
 		remove.setText( "REMOVE" );
-		remove.setTextColor( 0xFFFF6B61 );
+		remove.setTextColor( 0xFFFB7185 );
 		remove.setTextSize( 12 );
 		remove.setTypeface( null, Typeface.BOLD );
 		remove.setGravity( Gravity.CENTER );
@@ -383,7 +383,7 @@ public class ModulesActivity extends Activity {
 
 		TextView name = new TextView( this );
 		name.setText( m.name );
-		name.setTextColor( 0xFFE8ECF4 );
+		name.setTextColor( 0xFFF8FAFC );
 		name.setTextSize( 15 );
 		name.setTypeface( null, Typeface.BOLD );
 		col.addView( name );
@@ -396,7 +396,7 @@ public class ModulesActivity extends Activity {
 			+ "  \u00b7  " + m.soPaths.size() + " ABI"
 			+ ( installed ? ( current ? "  \u00b7  up to date"
 				: "  \u00b7  update ready" ) : "" ));
-		sub.setTextColor( current ? 0xFF7E8CA0 : 0xFFFFC25E );
+		sub.setTextColor( current ? 0xFFA8B6CC : 0xFF7DD3FC );
 		sub.setTextSize( 12 );
 		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
 			LinearLayout.LayoutParams.MATCH_PARENT,
@@ -415,7 +415,7 @@ public class ModulesActivity extends Activity {
 		action.setPadding( dp( 12 ), dp( 9 ), dp( 12 ), dp( 9 ));
 		if( current ) {
 			// nothing new published - not an action, just a state
-			action.setTextColor( 0xFFAEB7C6 );
+			action.setTextColor( 0xFFA8B6CC );
 			action.setBackgroundResource( R.drawable.btn_neutral );
 			action.setEnabled( false );
 		} else {

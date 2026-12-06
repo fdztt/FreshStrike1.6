@@ -68,7 +68,13 @@ final class ValveAddonsInstaller {
 	//     are no longer extracted and every native library already on disk
 	//     under valve/addons is purged (libraries now load from this APK's
 	//     nativeLibraryDir), so ONE extract of the metadata runs here.
-	private static final String ADDONS_VERSION = "amxx-1.9.0.5314-r7";
+	// r8: build 42 - the bundle no longer carries the valve collage TILES
+	//     (Half-Life / Gordon Freeman 800_*_loading.tga). Stock Steam has
+	//     no 800_* art in valve/resource: the valve 800x600 layout names
+	//     those tiles so they resolve to cstrike's CS 1.6 art. Extraction
+	//     cannot delete files that left the zip, so the purge below removes
+	//     the old tiles once (the layout files stay).
+	private static final String ADDONS_VERSION = "amxx-1.9.0.5314-r9";
 
 	private static final String ZIP_ASSET = "valve-addons.zip";
 	// A7 build 137: was valve/addons/metamod/dlls/libmetamod_android_arm64.so
@@ -92,6 +98,10 @@ final class ValveAddonsInstaller {
 			// A7 build 137: BEFORE the gate - a warm (unchanged) install must
 			// clean the old .so too, else only a bundle change would ever purge
 			purgeNativeLibs( ctx, basedir );
+
+			// build 43: no purge - each gamedir ships its own menu collage
+			// (cstrike = CS art, valve = Half-Life art), so the valve tiles
+			// must stay. See the note above extract().
 
 			File marker = new File( basedir, MARKER_REL );
 			if( ADDONS_VERSION.equals(
@@ -282,6 +292,17 @@ final class ValveAddonsInstaller {
 			+ " removed, wrong-abi " + foreign + ", customs kept " + kept
 			+ ", apk abi " + ( apkAbi != null ? apkAbi : "unknown" ) );
 	}
+
+	// ------------------------------------------------------------------
+	// build 43: the valve Half-Life collage is BACK.
+	//
+	// Build 42 purged valve/resource/background/*.tga so the CS menu could
+	// not fall back to the Half-Life art. That also left Half-Life with no
+	// background at all (user: "background half life it give background of
+	// cs1.6 not half life"). Each gamedir now ships its own tile set and its
+	// own 800x600 layout, so no purge is needed: the CS menu reads
+	// cstrike/resource, the Half-Life menu reads valve/resource.
+	// ------------------------------------------------------------------
 
 	private static int extract( Context ctx, File basedir ) throws Exception {
 		String destCanon = basedir.getCanonicalPath();

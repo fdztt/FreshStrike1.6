@@ -10,5 +10,5 @@
     android:paddingRight="13dp"
     android:paddingBottom="10dp"
     android:singleLine="true"
-    android:textColor="#E8ECF4"
+    android:textColor="#F8FAFC"
     android:textSize="13sp" />

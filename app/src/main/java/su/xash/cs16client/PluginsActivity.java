@@ -38,9 +38,9 @@ import java.util.Locale;
  * highlighted, SAVE.
  */
 public class PluginsActivity extends Activity {
-	private static final int COMMENT_COLOR = 0xFF6E7A8C;
-	private static final int ORANGE_COLOR = 0xFFDE8A3F;
-	private static final int CARET_COLOR = 0xFFE8A612;
+	private static final int COMMENT_COLOR = 0xFFA8B6CC;
+	private static final int ORANGE_COLOR = 0xFFFBBF24;
+	private static final int CARET_COLOR = 0xFF7DD3FC;
 
 	private File configsDir;
 	private File currentFile;
@@ -257,7 +257,7 @@ public class PluginsActivity extends Activity {
 			fileName.setTextColor( CARET_COLOR );
 		} else {
 			fileName.setText( fileNameTag );
-			fileName.setTextColor( 0xFF7E8CA0 );
+			fileName.setTextColor( 0xFFA8B6CC );
 		}
 	}
 

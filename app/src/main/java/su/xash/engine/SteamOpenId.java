@@ -151,8 +151,12 @@ public final class SteamOpenId {
 			post( cb, "Steam verified - loading profile " + id + " ..." );
 			// same door as the ID row: account files + identity vault
 			SteamIdConnect.connect( gamedir, id, cb );
+		} catch( java.net.SocketTimeoutException te ) {
+			// build 74: the user never finished the proof in Chrome - fail
+			// cleanly instead of leaking a raw socket exception.
+			report( cb, "Steam sign-in was not completed - press the button to try again", false );
 		} catch( Throwable t ) {
-			report( cb, "Steam sign-in stopped: " + t, false );
+			report( cb, "Steam sign-in failed: " + t, false );
 		} finally {
 			closeQuietly( client );
 			closeQuietly( listener );
@@ -283,9 +287,9 @@ public final class SteamOpenId {
 	// ------------------------------------------------------------------
 	// browser + reporting
 	// ------------------------------------------------------------------
-	/** Chrome first (its saved passwords make the login one tap), any
-	 *  other browser as the fallback - same hand-off the sign-in screen
-	 *  uses. Returns false only when NO browser could be opened. */
+	/** build 74: Chrome only (its saved passwords make the login one tap).
+	 *  No in-app WebView and no custom browser - if Chrome cannot be
+	 *  opened the sign-in fails and the card says so. */
 	private static boolean openBrowser( Activity ctx, String url,
 		SteamIdConnect.Listener cb )
 	{
@@ -293,17 +297,10 @@ public final class SteamOpenId {
 			Intent chrome = new Intent( Intent.ACTION_VIEW, Uri.parse( url ));
 			chrome.setPackage( "com.android.chrome" );
 			ctx.startActivity( chrome );
-			Log.i( TAG, "[A7] build147: steam openid handed to Chrome" );
-			return true;
-		} catch( Throwable ignored ) {
-		}
-		try {
-			Intent any = new Intent( Intent.ACTION_VIEW, Uri.parse( url ));
-			ctx.startActivity( any );
-			Log.i( TAG, "[A7] build147: steam openid handed to the browser" );
+			Log.i( TAG, "[A7] build74: steam openid handed to Chrome" );
 			return true;
 		} catch( Throwable t ) {
-			report( cb, "No browser available to complete the Steam sign-in", false );
+			report( cb, "Chrome is required for the Steam sign-in - install Chrome and try again", false );
 			return false;
 		}
 	}

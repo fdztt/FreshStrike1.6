@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 72 frosted-glass rebuild: selected script row -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_activated="true">
         <shape android:shape="rectangle">
             <corners android:radius="12dp" />
-            <solid android:color="#2A2740" />
+            <solid android:color="#CC1E3A8A" />
             <stroke
-                android:width="2dp"
-                android:color="#5C5487" />
+                android:width="1.5dp"
+                android:color="#99BAE6FD" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <corners android:radius="12dp" />
-            <solid android:color="#262A33" />
+            <solid android:color="#1AFFFFFF" />
         </shape>
     </item>
     <item>

@@ -386,7 +386,7 @@ final class UpdateChecker {
                 state[0] = STATE_INSTALLING;
                 primary.setEnabled( false );
                 primary.setText( "INSTALLING" );
-                status.setTextColor( 0xFF7E8CA0 );
+                status.setTextColor( 0xFFA8B6CC );
                 status.setText( "Handing the update to the system installer..." );
 
                 // Verify the download and stream it into the installer session
@@ -420,7 +420,7 @@ final class UpdateChecker {
             @Override
             public void onInstallStatus( int statusCode, String message ) {
                 if( statusCode == PackageInstaller.STATUS_PENDING_USER_ACTION ) {
-                    status.setTextColor( 0xFF7E8CA0 );
+                    status.setTextColor( 0xFFA8B6CC );
                     status.setText( "Confirm the install in the system dialog..." );
                     return;
                 }
@@ -443,7 +443,7 @@ final class UpdateChecker {
                     // flow never dead-ends at the install step
                     if( Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager()
                             .canRequestPackageInstalls() ) {
-                        status.setTextColor( 0xFFFFC25E );
+                        status.setTextColor( 0xFF7DD3FC );
                         status.setText( "Allow installing apps for this launcher, "
                                 + "then tap update again." );
                         try {
@@ -459,7 +459,7 @@ final class UpdateChecker {
                     state[0] = STATE_DOWNLOADING;
                     primary.setText( "CANCEL" );
                     bar.setProgress( 0 );
-                    status.setTextColor( 0xFF7E8CA0 );
+                    status.setTextColor( 0xFFA8B6CC );
                     status.setText( "Starting download..." );
                     status.setVisibility( android.view.View.VISIBLE );
                     bar.setVisibility( android.view.View.VISIBLE );
@@ -537,7 +537,7 @@ final class UpdateChecker {
         primary.setEnabled( true );
         primary.setText( "UPDATE" );
         bar.setVisibility( android.view.View.GONE );
-        status.setTextColor( 0xFFFF6B61 );
+        status.setTextColor( 0xFFFB7185 );
         status.setText( message );
         status.setVisibility( android.view.View.VISIBLE );
     }
@@ -557,7 +557,7 @@ final class UpdateChecker {
                             .toUpperCase( Locale.ROOT );
                     int start = sb.length();
                     sb.append( header );
-                    sb.setSpan( new ForegroundColorSpan( 0xFFFFC25E ),
+                    sb.setSpan( new ForegroundColorSpan( 0xFF7DD3FC ),
                             start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE );
                     sb.setSpan( new StyleSpan( Typeface.BOLD ),
                             start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE );

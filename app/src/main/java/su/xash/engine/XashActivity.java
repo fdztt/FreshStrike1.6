@@ -14,15 +14,21 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings.Secure;
+import android.text.Html;
+import android.text.TextUtils;
+import android.text.method.ScrollingMovementMethod;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
@@ -30,8 +36,19 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.SslErrorHandler;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -47,12 +64,14 @@ import su.xash.cs16client.R;
 import su.xash.engine.util.CrashReports;
 import su.xash.engine.util.SoftKeyboardPan;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -61,6 +80,15 @@ public class XashActivity extends SDLActivity {
 	private volatile float[] mWindowInsets = new float[4];
 	private String mPackageName;
 	private static final String TAG = "XashActivity";
+
+	// sandboxed HTML MOTD window: the server name is the title and a WebView
+	// plays the role of the retail MOTD text panel. It is an overlay on the
+	// game window (not a Dialog) so the activity keeps focus: SDL never
+	// pauses the engine and the system bars stay hidden.
+	private FrameLayout mMotdOverlay;
+	// the WebView of the open MOTD; every map change re-sends the MOTD, so it
+	// is destroyed after its dialog detaches to avoid piling up renderers
+	private WebView mMotdWebView;
 
 	// resolved XASH3D_BASEDIR; reused by the add-on installer and getArguments
 	private File resolveBaseDir() {
@@ -404,6 +432,666 @@ public class XashActivity extends SDLActivity {
 
 	private int dp(int v) {
 		return Math.round(v * getResources().getDisplayMetrics().density);
+	}
+
+	// ---------------------------------------------------------------------
+	// HTML MOTD window
+	//
+	// The client dll sends the accumulated MOTD payload here (as raw bytes)
+	// and expects a boolean telling it whether the window is on screen. HTML
+	// is rendered by a sandboxed WebView; plain text is wrapped into a
+	// game-styled document. When the user closes the window the activity
+	// calls nativeMOTDClosed() so the client can release the held team menu.
+	// ---------------------------------------------------------------------
+
+	// original CS orange sampled from the shipped CS_logo art (#FFB000): the
+	// MOTD window uses it for the title, text, logo and strokes. The native
+	// game menus keep their own GameUI palette untouched.
+	private static final int MOTD_TEXT_COLOR = 0xFFFFB000;   // CS logo orange
+	private static final int MOTD_ACCENT_COLOR = 0xFFFFB000; // links and strokes
+	private static final int MOTD_PANEL_COLOR = 0xB4000000;  // uiColorBlack window
+	private static final int MOTD_FOCUS_COLOR = 0x66FFB000;  // orange pressed fill
+
+	private static native void nativeMOTDClosed();
+
+	private static void notifyMOTDClosed() {
+		try {
+			nativeMOTDClosed();
+		} catch (Throwable t) {
+			Log.w(TAG, "nativeMOTDClosed failed", t);
+		}
+	}
+
+	/** Called from native with the window title (server name) and the raw
+	 *  payload. Builds the dialog on the UI thread and waits briefly for the
+	 *  result so the client knows whether to fall back to HUD text. */
+	public boolean showMOTD(final byte[] titleBytes, final byte[] htmlBytes) {
+		final boolean[] shown = new boolean[1];
+		final CountDownLatch latch = new CountDownLatch(1);
+
+		runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					shown[0] = showMOTDOnUiThread(titleBytes, htmlBytes);
+				} catch (Throwable t) {
+					Log.w(TAG, "showMOTD failed", t);
+					shown[0] = false;
+				} finally {
+					latch.countDown();
+				}
+			}
+		});
+
+		try {
+			if (!latch.await(5, TimeUnit.SECONDS)) {
+				consolePrintf("MOTD: UI thread did not answer within 5s (dialog skipped)");
+				return false;
+			}
+		} catch (InterruptedException e) {
+			return false;
+		}
+
+		return shown[0];
+	}
+
+	/** Destroy the previous MOTD WebView after its overlay is fully detached
+	 *  (WebView.destroy() must not run while the view is still attached). */
+	private void scheduleMotdWebViewDestroy() {
+		if (mMotdWebView == null)
+			return;
+
+		final WebView wv = mMotdWebView;
+		mMotdWebView = null;
+
+		new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					wv.destroy();
+				} catch (Throwable t) {
+					Log.w(TAG, "MOTD WebView destroy failed", t);
+				}
+			}
+		});
+	}
+
+	/** Remove the MOTD overlay from the game window. notify=true tells the
+	 *  client the window was closed (OK/back) so it can release the team menu;
+	 *  notify=false is used when a new MOTD replaces the old one. */
+	private void removeMOTDOverlay(boolean notify) {
+		FrameLayout overlay = mMotdOverlay;
+		mMotdOverlay = null;
+
+		if (overlay != null) {
+			try {
+				ViewGroup parent = (ViewGroup) overlay.getParent();
+				if (parent != null) parent.removeView(overlay);
+			} catch (Throwable t) {
+				Log.w(TAG, "MOTD overlay remove failed", t);
+			}
+		}
+
+		scheduleMotdWebViewDestroy();
+
+		if (notify) {
+			// keep the page alive in the background: some server auth pages
+			// finish their check after OK, so destroying the view here would
+			// drop players from those servers later
+			consolePrintf("MOTD: window closed, page keeps running in background");
+			notifyMOTDClosed();
+			applyGameFullscreen();
+		}
+	}
+
+	/** Re-apply SDL's immersive fullscreen flags on the activity window: the
+	 *  MOTD overlay must never bring the status/navigation bars back. */
+	private void applyGameFullscreen() {
+		try {
+			Window w = getWindow();
+			if (w == null) return;
+
+			w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+			w.clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+				w.getAttributes().layoutInDisplayCutoutMode =
+						WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+			}
+			w.getDecorView().setSystemUiVisibility(
+					View.SYSTEM_UI_FLAG_FULLSCREEN
+					| View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+					| View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+					| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+					| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+					| View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+		} catch (Throwable t) {
+			Log.w(TAG, "fullscreen restore failed", t);
+		}
+	}
+
+	private boolean showMOTDOnUiThread(byte[] titleBytes, byte[] htmlBytes) {
+		try {
+			// drop a previous MOTD (a map change re-sends it) without telling
+			// the client it was closed - the new one replaces it right away
+			removeMOTDOverlay(false);
+
+			String title = decodeMotdBytes(titleBytes);
+			String raw = new String(htmlBytes != null ? htmlBytes : new byte[0], "UTF-8");
+			Log.i(TAG, "MOTD dialog: title=\"" + title + "\" payloadBytes="
+					+ (htmlBytes != null ? htmlBytes.length : -1));
+			consolePrintf("MOTD: dialog requested (title=\"" + title + "\", "
+					+ (htmlBytes != null ? htmlBytes.length : -1) + " bytes)");
+
+			String base = resolveBaseDir().getAbsolutePath();
+			String game = avatarGameDir();
+			final File gameDir = new File(base, game);
+
+			String preview = raw.length() > 120 ? raw.substring(0, 120) + "..." : raw;
+			consolePrintf("MOTD: payload preview: "
+					+ preview.replace("\r", "").replace("\n", " "));
+
+			// keep the game window in immersive fullscreen (no status/nav bars)
+			applyGameFullscreen();
+
+			// no fullscreen shade: the map stays visible around the panel
+			final FrameLayout root = new FrameLayout(this);
+			root.setBackgroundColor(0x00000000);
+			// consume taps outside the panel so the game behind is not clicked
+			root.setClickable(true);
+
+			DisplayMetrics dm = getResources().getDisplayMetrics();
+			int screenW = dm.widthPixels;
+			int screenH = dm.heightPixels;
+
+			// Xash menu geometry: CClientWindow is 924x668 units in the
+			// 1024x768 virtual screen and UI_VidInit scales it by the screen
+			// height, so the MOTD window is exactly the team/buy menu size
+			float menuScale = screenH / 768.0f;
+			int panelW = Math.max(dp(220), Math.min(screenW, Math.round(924 * menuScale)));
+			int panelH = Math.max(dp(150), Math.min(screenH, Math.round(668 * menuScale)));
+
+			LinearLayout panel = new LinearLayout(this);
+			panel.setOrientation(LinearLayout.VERTICAL);
+			panel.setBackground(makeMOTDWindowBackground());
+			FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(panelW, panelH);
+			panelLp.gravity = Gravity.CENTER;
+			root.addView(panel, panelLp);
+
+			// header: the shipped CS logo art at the left and the server name in
+			// the original CS orange, left aligned like CClientWindow's title
+			int titleH = Math.round(panelH * 0.12f);
+			LinearLayout titleBar = new LinearLayout(this);
+			titleBar.setOrientation(LinearLayout.HORIZONTAL);
+			titleBar.setGravity(Gravity.CENTER_VERTICAL);
+
+			int logoH = Math.round(titleH * 0.72f);
+			ImageView titleLogo = new ImageView(this);
+			titleLogo.setImageResource(R.drawable.cs_logo);
+			titleLogo.setContentDescription("Counter-Strike");
+			titleLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+			LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(
+					Math.max(dp(12), Math.round(logoH * 0.773f)), logoH);
+			logoLp.setMargins(Math.round(panelW * 0.020f), 0, Math.round(panelW * 0.016f), 0);
+			titleBar.addView(titleLogo, logoLp);
+
+			TextView titleView = new TextView(this);
+			titleView.setText((title != null && !title.isEmpty()) ? title : "Counter-Strike");
+			titleView.setTextColor(MOTD_TEXT_COLOR);
+			titleView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.round(titleH * 0.42f));
+			titleView.setTypeface(Typeface.DEFAULT_BOLD);
+			titleView.setSingleLine(true);
+			titleView.setEllipsize(TextUtils.TruncateAt.END);
+			titleView.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+			titleLp.setMargins(0, 0, Math.round(panelW * 0.020f), 0);
+			titleBar.addView(titleView, titleLp);
+
+			panel.addView(titleBar, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, titleH));
+
+			View titleSep = new View(this);
+			titleSep.setBackground(new ColorDrawable(0x66FFB000));
+			panel.addView(titleSep, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+
+			// content: the WebView replaces the retail scroll/text panel. If it
+			// cannot be created, a styled TextView still shows the MOTD.
+			View content;
+
+			LinearLayout contentWrap = new LinearLayout(this);
+			contentWrap.setOrientation(LinearLayout.VERTICAL);
+			contentWrap.setBackgroundColor(0x00000000);
+
+			try {
+				WebView wv = createMOTDWebView(gameDir);
+				// transparent so the chooseteam-black panel shows behind pages
+				// that carry no background of their own
+				wv.setBackgroundColor(0x00000000);
+				wv.loadDataWithBaseURL("http://motd.local/", buildMOTDDocument(raw),
+						"text/html", "utf-8", null);
+				mMotdWebView = wv;
+				content = wv;
+				consolePrintf("MOTD: WebView created, page loading");
+			} catch (Throwable wt) {
+				consolePrintf("MOTD: WebView unavailable (" + wt + "), using styled text");
+
+				TextView tv = new TextView(this);
+				tv.setText(Html.fromHtml(buildMOTDTextHtml(raw)));
+				tv.setMovementMethod(ScrollingMovementMethod.getInstance());
+				tv.setTextColor(MOTD_TEXT_COLOR);
+				tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+				tv.setLinkTextColor(MOTD_ACCENT_COLOR);
+				content = tv;
+			}
+
+			contentWrap.addView(content, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.MATCH_PARENT));
+
+			LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+			contentLp.setMargins(Math.round(panelW * 0.023f), Math.round(panelH * 0.02f),
+					Math.round(panelW * 0.023f), 0);
+			panel.addView(contentWrap, contentLp);
+
+			// OK button: a client-menu button, transparent body with the gold
+			// focus stroke, bottom-left like the team menu's cancel slot
+			int okW = Math.max(dp(64), Math.round(panelW * 0.205f));
+			int okH = Math.max(dp(22), Math.round(panelH * 0.046f));
+
+			Button ok = new Button(this);
+			ok.setText("OK");
+			ok.setAllCaps(false);
+			ok.setTextColor(MOTD_TEXT_COLOR);
+			ok.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.round(okH * 0.5f));
+			ok.setBackground(makeMOTDButtonBackground());
+			ok.setStateListAnimator(null);
+			ok.setElevation(0f);
+			ok.setPadding(dp(6), 0, dp(6), 0);
+			ok.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					removeMOTDOverlay(true);
+				}
+			});
+
+			LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(okW, okH);
+			okLp.setMargins(Math.round(panelW * 0.090f), Math.round(panelH * 0.02f),
+					0, Math.round(panelH * 0.03f));
+			panel.addView(ok, okLp);
+
+			// add the panel on top of the game surface (same window as the
+			// loading overlay), so window focus - and game audio - stay intact
+			mMotdOverlay = root;
+			addContentView(root, new ViewGroup.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			Log.i(TAG, "MOTD window shown (WebView HTML rendering)");
+			consolePrintf("MOTD: window shown");
+			return true;
+		} catch (Throwable t) {
+			Log.w(TAG, "showMOTD failed", t);
+			consolePrintf("MOTD: window error: " + t);
+			return false;
+		}
+	}
+
+	/** Engine payloads are raw UTF-8 bytes; decode leniently so a malformed
+	 *  server string never throws. */
+	private static String decodeMotdBytes(byte[] b) {
+		try {
+			return b == null ? "" : new String(b, "UTF-8").trim();
+		} catch (Throwable t) {
+			return "";
+		}
+	}
+
+	/** Build the document loaded into the MOTD WebView. Real HTML pages pass
+	 *  through untouched; plain text is wrapped into a black game-styled doc. */
+	private static String buildMOTDDocument(String raw) {
+		String trimmed = raw == null ? "" : raw.trim();
+		String lower = trimmed.toLowerCase(Locale.US);
+
+		boolean looksHtml = lower.contains("<html") || lower.contains("<body")
+				|| lower.contains("<head") || lower.contains("<title")
+				|| lower.contains("<meta") || lower.contains("<style")
+				|| lower.contains("<br") || lower.contains("<p>") || lower.contains("<p ")
+				|| lower.contains("<table") || lower.contains("<div") || lower.contains("<font")
+				|| lower.contains("<img") || lower.contains("<center") || lower.contains("<span")
+				|| lower.contains("<h1") || lower.contains("<h2") || lower.contains("<h3")
+				|| lower.contains("<h4") || lower.contains("<h5") || lower.contains("<h6")
+				|| lower.contains("<li") || lower.contains("<pre")
+				|| lower.contains("<b>") || lower.contains("<i>") || lower.contains("<u>")
+				|| lower.contains("<em>") || lower.contains("<strong")
+				|| lower.contains("<hr") || lower.contains("<a ") || lower.contains("<!doctype");
+
+		Log.i(TAG, "MOTD content: len=" + trimmed.length() + " html=" + looksHtml);
+		consolePrintf("MOTD: content is " + (looksHtml ? "html" : "plain text")
+				+ " (" + trimmed.length() + " chars)");
+
+		if (looksHtml)
+			return injectMOTDStyle(trimmed);
+
+		StringBuilder sb = new StringBuilder();
+		sb.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
+		sb.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
+		sb.append("<style>html,body{margin:0;padding:0;background:transparent;height:100%;}");
+		sb.append("pre{margin:0;padding:14px;font-family:'Trebuchet MS',Tahoma,Arial,sans-serif;");
+		sb.append("font-size:14px;line-height:1.45;color:#FFB000;");
+		sb.append("white-space:pre-wrap;word-wrap:break-word;}</style></head><body><pre>");
+		sb.append(escapeMOTDHtml(trimmed));
+		sb.append("</pre></body></html>");
+		return sb.toString();
+	}
+
+	/** Give server pages the team-menu look without overriding their own art:
+	 *  the default text color becomes chooseteam amber and a page with no
+	 *  background of its own stays transparent so the black menu frame shows
+	 *  through. No !important, so any color/background a page sets wins. */
+	private static String injectMOTDStyle(String html) {
+		final String style = "<style id=\"fs-motd-style\">"
+				+ "html,body{background-color:transparent;}"
+				+ "body{color:#FFB000;font-family:'Trebuchet MS',Tahoma,Arial,sans-serif;}"
+				+ "a,a:link,a:visited{color:#FFB000;}"
+				+ "</style>";
+
+		int head = indexOfIgnoreCase(html, "<head");
+		if (head >= 0) {
+			int close = html.indexOf('>', head);
+			if (close >= 0)
+				return html.substring(0, close + 1) + style + html.substring(close + 1);
+		}
+
+		int htmlTag = indexOfIgnoreCase(html, "<html");
+		if (htmlTag >= 0) {
+			int close = html.indexOf('>', htmlTag);
+			if (close >= 0)
+				return html.substring(0, close + 1) + "<head>" + style + "</head>"
+						+ html.substring(close + 1);
+		}
+
+		return style + html;
+	}
+
+	private static int indexOfIgnoreCase(String haystack, String needle) {
+		return haystack.toLowerCase(Locale.US).indexOf(needle.toLowerCase(Locale.US));
+	}
+
+	private static String escapeMOTDHtml(String s) {
+		return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	/** Simplified document for the Html.fromHtml fallback (no CSS support). */
+	private static String buildMOTDTextHtml(String raw) {
+		String trimmed = raw == null ? "" : raw.trim();
+		String lower = trimmed.toLowerCase(Locale.US);
+
+		boolean looksHtml = lower.contains("<html") || lower.contains("<body")
+				|| lower.contains("<head") || lower.contains("<title")
+				|| lower.contains("<meta") || lower.contains("<style")
+				|| lower.contains("<br") || lower.contains("<p>") || lower.contains("<p ")
+				|| lower.contains("<table") || lower.contains("<div") || lower.contains("<font")
+				|| lower.contains("<img") || lower.contains("<center") || lower.contains("<span")
+				|| lower.contains("<h1") || lower.contains("<h2") || lower.contains("<h3")
+				|| lower.contains("<h4") || lower.contains("<h5") || lower.contains("<h6")
+				|| lower.contains("<li") || lower.contains("<pre")
+				|| lower.contains("<b>") || lower.contains("<i>") || lower.contains("<u>")
+				|| lower.contains("<em>") || lower.contains("<strong")
+				|| lower.contains("<hr") || lower.contains("<a ") || lower.contains("<!doctype");
+
+		if (looksHtml) {
+			String noCss = trimmed
+					.replaceAll("(?is)<style[^>]*>.*?</style>", "")
+					.replaceAll("(?is)<script[^>]*>.*?</script>", "");
+			return "<font color='#FFB000'>" + noCss + "</font>";
+		}
+
+		return "<font color='#FFB000'><pre>" + escapeMOTDHtml(trimmed) + "</pre></font>";
+	}
+
+	/** Xash client window: translucent black with rounded corners, exactly
+	 *  how CClientWindow draws the chooseteam and buy menus over the game */
+	private Drawable makeMOTDWindowBackground() {
+		GradientDrawable d = new GradientDrawable();
+		d.setColor(MOTD_PANEL_COLOR);
+		d.setCornerRadius(dp(8));
+		return d;
+	}
+
+	/** client menu button: transparent body with the gold focus stroke; the
+	 *  pressed slot fills red at 25% like the chooseteam buttons */
+	private StateListDrawable makeMOTDButtonBackground() {
+		GradientDrawable normal = new GradientDrawable();
+		normal.setColor(0x00000000);
+		normal.setStroke(Math.max(1, dp(1)), MOTD_ACCENT_COLOR);
+
+		GradientDrawable pressed = new GradientDrawable();
+		pressed.setColor(MOTD_FOCUS_COLOR);
+		pressed.setStroke(Math.max(1, dp(1)), MOTD_ACCENT_COLOR);
+
+		StateListDrawable sld = new StateListDrawable();
+		sld.addState(new int[]{android.R.attr.state_pressed}, pressed);
+		sld.addState(new int[]{-android.R.attr.state_pressed}, normal);
+		return sld;
+	}
+
+	@SuppressLint("SetJavaScriptEnabled")
+	private WebView createMOTDWebView(final File gameDir) {
+		WebView wv = new WebView(this);
+		WebSettings s = wv.getSettings();
+
+		// sandbox defaults: JS and DOM storage on (server rank/ban pages need
+		// them), file:// and content:// off, remote http(s) allowed like the
+		// retail window. There is no JS-to-native bridge.
+		s.setJavaScriptEnabled(true);
+		s.setDomStorageEnabled(true);
+		s.setDatabaseEnabled(true);
+		s.setAllowFileAccess(false);
+		s.setAllowContentAccess(false);
+		s.setAllowFileAccessFromFileURLs(false);
+		s.setAllowUniversalAccessFromFileURLs(false);
+		s.setBlockNetworkLoads(false);
+		s.setBlockNetworkImage(false);
+		s.setSavePassword(false);
+		s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+		s.setJavaScriptCanOpenWindowsAutomatically(true);
+		// MOTD pages may carry audio/video; let them start without a tap so
+		// their sound is actually heard in game
+		s.setMediaPlaybackRequiresUserGesture(false);
+		s.setDefaultTextEncodingName("utf-8");
+		// the document is loaded from a plain-http fake origin, so http frames
+		// on https pages never trip mixed-content blocking
+		s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+
+		// compatibility: server MOTDs are desktop pages, often gated on the
+		// user agent and using cookies/web fonts. Present a desktop Chrome UA
+		// and accept cookies (first and third party) like the PC window.
+		s.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+				+ "AppleWebKit/537.36 (KHTML, like Gecko) "
+				+ "Chrome/120.0.0.0 Safari/537.36");
+		try {
+			CookieManager cm = CookieManager.getInstance();
+			cm.setAcceptCookie(true);
+			cm.setAcceptThirdPartyCookies(wv, true);
+		} catch (Throwable t) {
+			Log.w(TAG, "MOTD cookie setup failed", t);
+		}
+
+		// server pages target the ~640px PC window; lay out wide and zoom to
+		// fit so they show complete
+		s.setUseWideViewPort(true);
+		s.setLoadWithOverviewMode(true);
+		// some pages open links in a popup; we route those into this view
+		s.setSupportMultipleWindows(true);
+
+		wv.setWebViewClient(new WebViewClient() {
+			@Override
+			public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+				Uri url = request.getUrl();
+				String scheme = url.getScheme();
+
+				if (scheme == null)
+					return emptyResponse();
+
+				// game-dir relative resources are served from disk by us
+				if ((scheme.equals("http") || scheme.equals("https"))
+						&& "motd.local".equals(url.getHost())) {
+					File f = resolveInGameDir(gameDir, url.getPath());
+					if (f != null) {
+						try {
+							return new WebResourceResponse(guessMime(f.getName()),
+									null, new FileInputStream(f));
+						} catch (Throwable t) {
+							return emptyResponse();
+						}
+					}
+					return emptyResponse();
+				}
+
+				// inline and in-memory URLs are harmless: data:, blob:,
+				// about:, javascript: must pass through or modern pages break
+				if (scheme.equals("data") || scheme.equals("blob")
+						|| scheme.equals("about") || scheme.equals("javascript"))
+					return null;
+
+				// real http(s) goes to the network (remote images, rank pages)
+				if (scheme.equals("http") || scheme.equals("https"))
+					return null;
+
+				// file://, content:// and anything else stays blocked
+				return emptyResponse();
+			}
+
+			@Override
+			public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+				// http(s) and in-memory links navigate inside the window;
+				// file/content/intent links stay blocked
+				String scheme = request.getUrl().getScheme();
+				return !("http".equals(scheme) || "https".equals(scheme)
+						|| "about".equals(scheme) || "blob".equals(scheme)
+						|| "data".equals(scheme));
+			}
+
+			@Override
+			public void onPageFinished(WebView view, String url) {
+				consolePrintf("MOTD: page ready: " + url);
+			}
+
+			@Override
+			public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+				consolePrintf("MOTD: load error " + error.getErrorCode() + " "
+						+ request.getUrl() + ": " + error.getDescription());
+			}
+
+			@Override
+			public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+				consolePrintf("MOTD: http " + response.getStatusCode()
+						+ " " + request.getUrl());
+			}
+
+			@Override
+			public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+				// game-server pages often use self-signed/expired certificates.
+				// The MOTD sandbox still blocks file/content access, so let the
+				// page load like the PC browser's "continue anyway" option.
+				consolePrintf("MOTD: ssl warning (" + error.getPrimaryError() + "), continuing");
+				handler.proceed();
+			}
+		});
+
+		wv.setWebChromeClient(new WebChromeClient() {
+			private int mLines;
+
+			@Override
+			public boolean onCreateWindow(WebView view, boolean isDialog,
+					boolean isUserGesture, android.os.Message resultMsg) {
+				// no separate popup windows: load target=_blank / window.open
+				// targets in this same view so the page stays usable
+				WebView.HitTestResult hit = view.getHitTestResult();
+				String url = hit != null ? hit.getExtra() : null;
+				if (url != null && (url.startsWith("http://") || url.startsWith("https://")))
+					view.loadUrl(url);
+				return false;
+			}
+
+			@Override
+			public boolean onConsoleMessage(ConsoleMessage cm) {
+				if (mLines++ < 20)
+					consolePrintf("MOTD: js: " + cm.message() + " ("
+							+ cm.sourceId() + ":" + cm.lineNumber() + ")");
+				return true;
+			}
+		});
+
+		return wv;
+	}
+
+	/** Resolve a URL path inside the game dir with strict sandboxing: no "..",
+	 *  no addons/, result must stay inside the game dir and be a plain file. */
+	private static File resolveInGameDir(File gameDir, String uriPath) {
+		try {
+			if (uriPath == null || uriPath.isEmpty())
+				return null;
+
+			String path = Uri.decode(uriPath);
+			if (path.indexOf('\0') >= 0)
+				return null;
+
+			File root = gameDir.getCanonicalFile();
+			File cur = root;
+
+			for (String seg : path.split("/")) {
+				if (seg.isEmpty() || seg.equals("."))
+					continue;
+				if (seg.equals(".."))
+					return null;
+				if (seg.equalsIgnoreCase("addons"))
+					return null; // addons is off-limits
+				cur = new File(cur, seg);
+			}
+
+			File resolved = cur.getCanonicalFile();
+			if (!resolved.getPath().startsWith(root.getPath() + File.separator))
+				return null;
+			if (!resolved.isFile())
+				return null;
+			return resolved;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	private static WebResourceResponse emptyResponse() {
+		return new WebResourceResponse("text/plain", "utf-8",
+				new ByteArrayInputStream(new byte[0]));
+	}
+
+	private static String guessMime(String name) {
+		String n = name.toLowerCase(Locale.US);
+		if (n.endsWith(".html") || n.endsWith(".htm")) return "text/html";
+		if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+		if (n.endsWith(".png")) return "image/png";
+		if (n.endsWith(".gif")) return "image/gif";
+		if (n.endsWith(".bmp")) return "image/bmp";
+		if (n.endsWith(".webp")) return "image/webp";
+		if (n.endsWith(".svg")) return "image/svg+xml";
+		if (n.endsWith(".ico")) return "image/x-icon";
+		if (n.endsWith(".css")) return "text/css";
+		if (n.endsWith(".js") || n.endsWith(".mjs")) return "application/javascript";
+		if (n.endsWith(".json")) return "application/json";
+		if (n.endsWith(".wasm")) return "application/wasm";
+		if (n.endsWith(".txt")) return "text/plain";
+		if (n.endsWith(".woff2")) return "font/woff2";
+		if (n.endsWith(".woff")) return "font/woff";
+		if (n.endsWith(".ttf")) return "font/ttf";
+		if (n.endsWith(".otf")) return "font/otf";
+		if (n.endsWith(".eot")) return "application/vnd.ms-fontobject";
+		if (n.endsWith(".mp3")) return "audio/mpeg";
+		if (n.endsWith(".ogg") || n.endsWith(".oga")) return "audio/ogg";
+		if (n.endsWith(".wav")) return "audio/wav";
+		if (n.endsWith(".mp4")) return "video/mp4";
+		if (n.endsWith(".webm")) return "video/webm";
+		return "application/octet-stream";
 	}
 
 	/** the segmented yellow bar.
@@ -881,10 +1569,8 @@ public class XashActivity extends SDLActivity {
 					}
 
 					// sample-bound decode so a 12mp photo can't blow the heap;
-					// A7 build 143 (round 143 item 6) the bound is 512 now,
-					// feeding the 256 square crop with real detail to spare
-					// ("import any picture but fix correct size and good
-					// quality") - the downscale itself is makeAvatarSquare
+					// build 54 feeds the 512 square crop from a 1024px decode
+					// so a phone photo keeps real detail in the HD avatar
 					BitmapFactory.Options bounds = new BitmapFactory.Options();
 					bounds.inJustDecodeBounds = true;
 					java.io.InputStream in = openAvatarStream( uri, path );
@@ -892,7 +1578,7 @@ public class XashActivity extends SDLActivity {
 					if( in != null ) try { in.close(); } catch ( Throwable ignored ) {}
 
 					int sample = 1;
-					while( bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512 )
+					while( bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024 )
 						sample *= 2;
 
 					BitmapFactory.Options opts = new BitmapFactory.Options();
@@ -1049,15 +1735,14 @@ public class XashActivity extends SDLActivity {
 		}
 	}
 
-	/** one avatar, two files: a square 256x256 png for the scoreboard's
-	 *  engine loader, a 128x128 tga next to it for the vgui one (A7 build
-	 *  143, round 143 item 6 "avatar but bad quality" - up from 128/32),
-	 *  alpha flattened so the menu never blends a transparent photo over
-	 *  its white plate. Raises the engine's avatar-saved flag so the menu
-	 *  refreshes live (build 111). */
+	/** one avatar, two files: a square 512x512 png for the scoreboard's
+	 *  engine loader, a 256x256 tga next to it for the vgui one (build 54:
+	 *  "hd avatar" - up from 256/128), alpha flattened so the menu never
+	 *  blends a transparent photo over its white plate. Raises the engine's
+	 *  avatar-saved flag so the menu refreshes live. */
 	private void writeAvatarPair( File dir, String stem, Bitmap bmp ) {
 		try {
-			Bitmap made = makeAvatarSquare( bmp, 256 );
+			Bitmap made = makeAvatarSquare( bmp, 512 );
 			Bitmap out = ( made != null ) ? made : bmp;
 
 			// A7 build 143 (item 6, "white only"): a png with an alpha
@@ -1080,7 +1765,7 @@ public class XashActivity extends SDLActivity {
 			out.compress( Bitmap.CompressFormat.PNG, 100, fos );
 			fos.close();
 
-			byte[] tga = encodeTga( out, 128 );
+			byte[] tga = encodeTga( out, 256 );
 			if( tga != null ) {
 				fos = new java.io.FileOutputStream( new File( dir, stem + ".tga" ));
 				fos.write( tga );
@@ -1708,6 +2393,13 @@ public class XashActivity extends SDLActivity {
 		// engine or the activity stack; leaving the game goes through the
 		// in-game menu (Disconnect / Quit).
 		if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+			// an open MOTD window swallows Back: close the window instead of
+			// opening the pause menu
+			if (mMotdOverlay != null) {
+				if (event.getAction() == KeyEvent.ACTION_UP)
+					removeMOTDOverlay(true);
+				return true;
+			}
 			final int esc = KeyEvent.KEYCODE_ESCAPE;
 			if (event.getAction() == KeyEvent.ACTION_DOWN) {
 				if (event.getRepeatCount() == 0 && !event.isCanceled())

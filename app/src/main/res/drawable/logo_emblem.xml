@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- build 182 launcher restyle: FreshStrike emblem - soldier in a gold
+     crosshair ring. Geometry stays inside the 21..87 adaptive safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52 Z"
+        android:strokeColor="#E0F2FE"
+        android:strokeWidth="5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,14 V22 M54,86 V94 M14,54 H22 M86,54 H94"
+        android:strokeColor="#E0F2FE"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M54,40 a7,7 0 1,0 0,14 a7,7 0 1,0 0,-14 Z" />
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M43,74 C46,63 49,59 54,59 C59,59 62,63 65,74 Z" />
+</vector>

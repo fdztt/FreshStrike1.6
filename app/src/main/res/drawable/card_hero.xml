@@ -1,12 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <corners android:radius="20dp" />
-    <gradient
-        android:angle="315"
-        android:startColor="#1D2636"
-        android:endColor="#121926" />
-    <stroke
-        android:width="1dp"
-        android:color="#2E3B52" />
-</shape>
+<!-- build 72 frosted-glass rebuild: hero panel with a cyan-tinted edge -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#CC1B2C48"
+                android:centerColor="#B3121C30"
+                android:endColor="#B30A111E" />
+            <stroke
+                android:width="1dp"
+                android:color="#4D7DD3FC" />
+        </shape>
+    </item>
+    <item
+        android:left="24dp"
+        android:right="24dp"
+        android:top="1dp"
+        android:height="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="1dp" />
+            <gradient
+                android:angle="0"
+                android:startColor="#00BAE6FD"
+                android:centerColor="#99BAE6FD"
+                android:endColor="#00BAE6FD" />
+        </shape>
+    </item>
+</layer-list>

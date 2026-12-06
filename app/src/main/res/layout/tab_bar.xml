@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 72 frosted-glass rebuild: floating glass tab dock -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#14171E"
+    android:layout_marginLeft="12dp"
+    android:layout_marginRight="12dp"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/tabbar_bg"
+    android:elevation="10dp"
     android:orientation="horizontal"
-    android:paddingTop="8dp"
-    android:paddingBottom="10dp">
+    android:padding="5dp">
 
     <LinearLayout
         android:id="@+id/tab_launch"
@@ -14,27 +18,26 @@
         android:layout_weight="1"
         android:background="@drawable/row_pressed"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/tab_launch_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingTop="7dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="7dp"
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:scaleType="center"
             android:src="@drawable/ic_play_gray" />
 
         <TextView
             android:id="@+id/tab_launch_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/tab_launch"
-            android:textColor="#7E8CA0"
-            android:textSize="12sp" />
+            android:textColor="#6B7C93"
+            android:textSize="9sp" />
 
     </LinearLayout>
 
@@ -45,27 +48,26 @@
         android:layout_weight="1"
         android:background="@drawable/row_pressed"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/tab_plugins_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingTop="7dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="7dp"
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:scaleType="center"
             android:src="@drawable/ic_list_gray" />
 
         <TextView
             android:id="@+id/tab_plugins_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/tab_plugins"
-            android:textColor="#7E8CA0"
-            android:textSize="12sp" />
+            android:textColor="#6B7C93"
+            android:textSize="9sp" />
 
     </LinearLayout>
 
@@ -76,27 +78,26 @@
         android:layout_weight="1"
         android:background="@drawable/row_pressed"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/tab_compile_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingTop="7dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="7dp"
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:scaleType="center"
             android:src="@drawable/ic_code_gray" />
 
         <TextView
             android:id="@+id/tab_compile_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/tab_compile"
-            android:textColor="#7E8CA0"
-            android:textSize="12sp" />
+            android:textColor="#6B7C93"
+            android:textSize="9sp" />
 
     </LinearLayout>
 
@@ -107,31 +108,29 @@
         android:layout_weight="1"
         android:background="@drawable/row_pressed"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/tab_modules_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingTop="7dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="7dp"
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:scaleType="center"
             android:src="@drawable/ic_chip_gray" />
 
         <TextView
             android:id="@+id/tab_modules_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/tab_modules"
-            android:textColor="#7E8CA0"
-            android:textSize="12sp" />
+            android:textColor="#6B7C93"
+            android:textSize="9sp" />
 
     </LinearLayout>
 
-    <!-- build 113: Settings tab (launch options + engine crash log) -->
     <LinearLayout
         android:id="@+id/tab_settings"
         android:layout_width="0dp"
@@ -139,27 +138,26 @@
         android:layout_weight="1"
         android:background="@drawable/row_pressed"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/tab_settings_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingLeft="20dp"
-            android:paddingTop="7dp"
-            android:paddingRight="20dp"
-            android:paddingBottom="7dp"
+            android:layout_width="44dp"
+            android:layout_height="28dp"
+            android:scaleType="center"
             android:src="@drawable/ic_gear_gray" />
 
         <TextView
             android:id="@+id/tab_settings_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/tab_settings"
-            android:textColor="#7E8CA0"
-            android:textSize="12sp" />
+            android:textColor="#6B7C93"
+            android:textSize="9sp" />
 
     </LinearLayout>
 

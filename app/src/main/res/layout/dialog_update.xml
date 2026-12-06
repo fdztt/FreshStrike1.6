@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- blocking update gate card: version chips, release notes with sections,
      live download progress and a proper install/retry flow.
-     palette matches the launcher (bg #14171E, surface #2A303B, accent #FFC25E) -->
+     palette matches the launcher (bg #0A0F1A, surface #2A3850, accent #7DD3FC) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#14171E"
+        android:background="#0A0F1A"
         android:padding="24dp">
 
         <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="SYSTEM UPDATE"
-                android:textColor="#FFC25E"
+                android:textColor="#7DD3FC"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.2" />
@@ -22,7 +22,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="CS16Client"
-                android:textColor="#E8ECF4"
+                android:textColor="#F8FAFC"
                 android:textSize="22sp"
                 android:textStyle="bold"
                 android:layout_marginTop="6dp" />
@@ -37,8 +37,8 @@
                         android:id="@+id/upd_from"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="#2A303B"
-                        android:textColor="#AEB7C6"
+                        android:background="#2A3850"
+                        android:textColor="#A8B6CC"
                         android:textSize="12sp"
                         android:fontFamily="monospace"
                         android:paddingLeft="10dp"
@@ -50,7 +50,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="&#8195;&#8594;&#8195;"
-                        android:textColor="#7E8CA0"
+                        android:textColor="#A8B6CC"
                         android:textSize="12sp"
                         android:layout_gravity="center_vertical" />
 
@@ -58,8 +58,8 @@
                         android:id="@+id/upd_to"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="#FFC25E"
-                        android:textColor="#14171E"
+                        android:background="#7DD3FC"
+                        android:textColor="#0A0F1A"
                         android:textSize="12sp"
                         android:textStyle="bold"
                         android:fontFamily="monospace"
@@ -73,7 +73,7 @@
                 android:id="@+id/upd_release"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#E8ECF4"
+                android:textColor="#F8FAFC"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:layout_marginTop="16dp" />
@@ -82,14 +82,14 @@
                 android:id="@+id/upd_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#7E8CA0"
+                android:textColor="#A8B6CC"
                 android:textSize="11sp"
                 android:layout_marginTop="2dp" />
 
         <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="#2A303B"
+                android:background="#2A3850"
                 android:layout_marginTop="12dp" />
 
         <ScrollView
@@ -103,7 +103,7 @@
                         android:id="@+id/upd_changelog"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="#AEB7C6"
+                        android:textColor="#A8B6CC"
                         android:textSize="12.5sp"
                         android:lineSpacingExtra="3dp" />
         </ScrollView>
@@ -116,14 +116,14 @@
                 android:layout_marginTop="14dp"
                 android:visibility="gone"
                 android:indeterminate="false"
-                android:progressTint="#FFC25E"
-                android:progressBackgroundTint="#2A303B" />
+                android:progressTint="#7DD3FC"
+                android:progressBackgroundTint="#2A3850" />
 
         <TextView
                 android:id="@+id/upd_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#7E8CA0"
+                android:textColor="#A8B6CC"
                 android:textSize="12sp"
                 android:layout_marginTop="8dp"
                 android:visibility="gone" />
@@ -139,8 +139,8 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:background="#2A303B"
-                        android:textColor="#AEB7C6"
+                        android:background="#2A3850"
+                        android:textColor="#A8B6CC"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:gravity="center"
@@ -152,8 +152,8 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:background="#FFC25E"
-                        android:textColor="#14171E"
+                        android:background="#7DD3FC"
+                        android:textColor="#0A0F1A"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:gravity="center"

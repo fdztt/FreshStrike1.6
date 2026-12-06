@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 72 frosted-glass rebuild: glass icon chip -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="13dp" />
-    <solid android:color="#2E2410" />
+    <corners android:radius="14dp" />
+    <gradient
+        android:angle="315"
+        android:startColor="#CC1B2B45"
+        android:endColor="#B30D1626" />
     <stroke
         android:width="1dp"
-        android:color="#4A3A18" />
+        android:color="#33FFFFFF" />
 </shape>

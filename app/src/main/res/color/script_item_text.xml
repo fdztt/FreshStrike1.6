@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 74 compiler row text: cyan when selected, near-white idle -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_activated="true" android:color="#E8A612" />
-    <item android:color="#ECF1F8" />
+    <item android:state_activated="true" android:color="#7DD3FC" />
+    <item android:color="#F8FAFC" />
 </selector>

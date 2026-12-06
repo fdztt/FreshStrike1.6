@@ -10,7 +10,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#14171E"
+        android:background="#0A0F1A"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="14dp"
@@ -33,7 +33,7 @@
             android:layout_marginLeft="11dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/logviewer_title"
-            android:textColor="#E8ECF4"
+            android:textColor="#F8FAFC"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
         android:paddingTop="8dp"
         android:paddingRight="14dp"
         android:singleLine="true"
-        android:textColor="#4E5666"
+        android:textColor="#5A6B82"
         android:textSize="10sp" />
 
     <LinearLayout
@@ -66,7 +66,7 @@
             android:layout_weight="1"
             android:letterSpacing="0.14"
             android:text="@string/settings_section_log"
-            android:textColor="#7E8CA0"
+            android:textColor="#A8B6CC"
             android:textSize="12sp" />
 
         <Button
@@ -80,7 +80,7 @@
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:text="@string/logviewer_copy"
-            android:textColor="#C9CFDB"
+            android:textColor="#CBD5E1"
             android:textSize="11sp" />
 
         <Button
@@ -94,7 +94,7 @@
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:text="@string/logviewer_share"
-            android:textColor="#C9CFDB"
+            android:textColor="#CBD5E1"
             android:textSize="11sp" />
 
         <Button
@@ -108,7 +108,7 @@
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:text="@string/logviewer_clear"
-            android:textColor="#C9CFDB"
+            android:textColor="#CBD5E1"
             android:textSize="11sp" />
 
         <Button
@@ -121,7 +121,7 @@
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:text="@string/logviewer_refresh"
-            android:textColor="#C9CFDB"
+            android:textColor="#CBD5E1"
             android:textSize="11sp" />
 
     </LinearLayout>
@@ -141,7 +141,7 @@
             android:fontFamily="monospace"
             android:lineSpacingExtra="3dp"
             android:padding="12dp"
-            android:textColor="#D6E2F0"
+            android:textColor="#CBD5E1"
             android:textIsSelectable="false"
             android:textSize="11sp" />
 

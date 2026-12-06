@@ -127,6 +127,10 @@ public final class SteamIdConnect {
 			return;
 		}
 
+		// build 75: remember the local name before the Steam persona wins,
+		// so the launcher can restore it on "Log out of Steam"
+		captureOriginalName( gamedir );
+
 		report( cb, "Looking up Steam ID " + id + " ...", null, "", false, false, false );
 		Log.i( TAG, "[A7] build146: launcher steam connect-by-id started " + id );
 
@@ -408,6 +412,95 @@ public final class SteamIdConnect {
 			b.append( c );
 		}
 		return b.toString().trim();
+	}
+
+	// ------------------------------------------------------------------
+	// build 75: original identity (Log out of Steam)
+	// ------------------------------------------------------------------
+	/** Remember the player name that was in use BEFORE the first Steam
+	 *  sign-in, so "Log out of Steam" can restore it. The original name is
+	 *  read from friends/name.txt when present, otherwise from the game's
+	 *  config.cfg (name "..."). Written once; a re-login keeps the same
+	 *  original until signOut() clears it. */
+	public static void captureOriginalName( File gamedir )
+	{
+		File friendsDir = new File( gamedir, "friends" );
+		File backup = new File( friendsDir, "name_before_steam.txt" );
+
+		if( backup.isFile() && readTextFile( backup ).length() > 0 )
+			return;
+
+		String original = readTextFile( new File( friendsDir, "name.txt" ));
+		if( original.length() == 0 )
+			original = readConfigName( new File( gamedir, "config.cfg" ));
+		if( original.length() == 0 )
+			original = "Player";
+
+		writeTextFile( backup, sanitizePersona( original ));
+		Log.i( TAG, "[A7] build75: original player name saved (" + original + ")" );
+	}
+
+	/** the archived "name" value from a GoldSrc config.cfg */
+	private static String readConfigName( File cfg )
+	{
+		try {
+			if( !cfg.isFile())
+				return "";
+			java.io.BufferedReader r = new java.io.BufferedReader(
+				new java.io.InputStreamReader( new java.io.FileInputStream( cfg ), "UTF-8" ));
+			String line;
+			while(( line = r.readLine()) != null )
+			{
+				line = line.trim();
+				if( !line.regionMatches( true, 0, "name", 0, 4 ))
+					continue;
+				int i = 4;
+				while( i < line.length() && Character.isWhitespace( line.charAt( i )))
+					i++;
+				if( i >= line.length())
+					continue;
+				String v = line.substring( i ).trim();
+				if( v.startsWith( "\"" ) && v.endsWith( "\"" ) && v.length() >= 2 )
+					v = v.substring( 1, v.length() - 1 );
+				v = sanitizePersona( v );
+				if( v.length() > 0 )
+				{
+					r.close();
+					return v;
+				}
+			}
+			r.close();
+		} catch( Throwable ignored ) {
+		}
+		return "";
+	}
+
+	/** build 75: remove the Steam identity from this game dir and put the
+	 *  pre-sign-in player name back into friends/name.txt. The in-game
+	 *  menu applies it on its next frame (UI_ApplySteamPersona). */
+	public static void signOut( File gamedir )
+	{
+		File friendsDir = new File( gamedir, "friends" );
+		File backup = new File( friendsDir, "name_before_steam.txt" );
+		String original = readTextFile( backup );
+
+		if( original.length() > 0 )
+			writeTextFile( new File( friendsDir, "name.txt" ), original );
+		else
+			new File( friendsDir, "name.txt" ).delete();
+
+		// drop the apply-once marker so the restored name is applied now
+		new File( friendsDir, "name_applied.txt" ).delete();
+
+		new File( friendsDir, "steamid.txt" ).delete();
+		new File( friendsDir, "names.txt" ).delete();
+		new File( friendsDir, "avatars.txt" ).delete();
+		new File( new File( gamedir, "media/avatars" ), "avatar_self.png" ).delete();
+
+		// the next sign-in captures the restored name as the new original
+		backup.delete();
+
+		Log.i( TAG, "[A7] build75: steam signed out, original name restored" );
 	}
 
 	private static String readTextFile( File f )

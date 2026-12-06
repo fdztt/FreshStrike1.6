@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 72 frosted-glass rebuild: primary action - luminous blue glass -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <corners android:radius="16dp" />
             <gradient
                 android:angle="270"
-                android:startColor="#E0695F"
-                android:endColor="#D55E55" />
+                android:startColor="#CC2563EB"
+                android:endColor="#CC1D4ED8" />
+            <stroke
+                android:width="1dp"
+                android:color="#99FFFFFF" />
         </shape>
     </item>
     <item>
@@ -14,8 +18,11 @@
             <corners android:radius="16dp" />
             <gradient
                 android:angle="270"
-                android:startColor="#F5938B"
-                android:endColor="#EA6C63" />
+                android:startColor="#CC38BDF8"
+                android:endColor="#CC2563EB" />
+            <stroke
+                android:width="1dp"
+                android:color="#66FFFFFF" />
         </shape>
     </item>
 </selector>

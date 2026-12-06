@@ -1,22 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- build 116 chooser: selected game tile - coral accent to match btn_gold -->
+<!-- build 72 frosted-glass rebuild: selected segment - blue glass -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="#3A2A2A" />
+            <corners android:radius="16dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#CC2563EB"
+                android:endColor="#CC1D4ED8" />
             <stroke
-                android:width="2dp"
-                android:color="#D55E55" />
+                android:width="1.5dp"
+                android:color="#CCFFFFFF" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="#2E2326" />
+            <corners android:radius="16dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#CC3B82F6"
+                android:endColor="#CC2563EB" />
             <stroke
-                android:width="2dp"
-                android:color="#EA6C63" />
+                android:width="1.5dp"
+                android:color="#99E0F2FE" />
         </shape>
     </item>
 </selector>

@@ -23,9 +23,9 @@
     <string name="section_game">GAME</string>
     <string name="section_choose_game">CHOOSE GAME</string>
     <string name="section_tools">TOOLS</string>
-    <string name="game_pick_cs">COUNTER\nSTRIKE 1.6</string>
-    <string name="game_pick_hl">HALF\nLIFE</string>
-    <string name="game_pick_cz">CONDITION\nZERO</string>
+    <string name="game_pick_cs">CS 1.6</string>
+    <string name="game_pick_hl">HALF-LIFE</string>
+    <string name="game_pick_cz">CZ</string>
     <string name="game_desc_cs">Classic CS 1.6 - AMXX, YaPB and eBot switches below</string>
     <string name="game_desc_hl">Valve\'s Half-Life campaign - uses the separate HL add-on bundle</string>
     <string name="game_desc_cz">Condition Zero plays like Counter-Strike 1.6 - same switches as CS</string>
@@ -67,7 +67,8 @@
     <string name="compiler_title">SMA Compiler (amxxpc)</string>
     <string name="compiler_title_big">Compiler</string>
     <string name="compiler_sub">Compile .sma scripts with the local amxxpc.</string>
-    <string name="compiler_log_header">LOG</string>
+    <string name="compiler_log_header">BUILD OUTPUT</string>
+    <string name="compiler_badge">AMXXPC</string>
     <string name="compiler_compile_sel">COMPILE SELECTED</string>
     <string name="compiler_compile_all">COMPILE ALL</string>
     <string name="compiler_close">CLOSE</string>
@@ -117,13 +118,11 @@
     <string name="settings_section_launch">LAUNCH OPTIONS</string>
     <!-- A7 build 136 (item 1): Steam account card in Settings -->
     <string name="settings_section_steam">STEAM ACCOUNT</string>
-    <string name="settings_steam_not_signed">Not signed in - tap to connect your Steam account</string>
+    <string name="settings_steam_not_signed">Not signed in</string>
     <string name="settings_steam_signed">Steam account connected</string>
-    <string name="settings_steam_hint">Open Steam friends / manage your account</string>
-    <string name="settings_steam_open">Open Steam sign-in</string>
-    <string name="settings_steam_id_hint">Steam ID (7656... or STEAM_0:0:1)</string>
-    <string name="settings_steam_connect">Connect</string>
-    <string name="settings_steam_openid">Sign in with Steam (OpenID proof)</string>
+    <string name="settings_steam_hint">Sign in with Steam to connect your account.</string>
+    <string name="settings_steam_openid">Sign in with Steam</string>
+    <string name="settings_steam_signout">Log out of Steam</string>
     <string name="settings_section_about">ABOUT</string>
     <string name="settings_log_open">VIEW LOG</string>
     <string name="settings_log_share">SHARE</string>

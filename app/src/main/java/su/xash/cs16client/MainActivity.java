@@ -1080,10 +1080,15 @@ public class MainActivity extends Activity {
         // files. Menu art only - no configs, no user data, nothing else in
         // the gamedir is touched. No stamp on failure: it retries next
         // launch. Log line is the round's scan marker.
+        //
+        // build 42 (stamp b142): the same pass now also removes the retired
+        // valve menu background (Half-Life / Gordon Freeman collage) that
+        // older valve-addons.zip bundles unpacked into valve/resource - see
+        // the valve block at the end of this method.
         // ------------------------------------------------------------------
         private void refreshMenuArt() {
                 SharedPreferences prefs = getPreferences( MODE_PRIVATE );
-                final String STAMP = "b139";
+                final String STAMP = "b143";
                 if( STAMP.equals( prefs.getString( "menu_art_version", "" ) ) )
                         return;
 
@@ -1167,13 +1172,30 @@ public class MainActivity extends Activity {
                                         stale++;
                         }
 
+                        // build 43: the cstrike tree keeps its OWN 800x600
+                        // layout (shipped in addons.zip and written by the
+                        // loop above). Build 42 deleted it and relied on the
+                        // valve layout + search-path order, which made the CS
+                        // menu depend on which gamedir resolved the tile names
+                        // first. With a layout per gamedir the CS menu always
+                        // shows the CS art and Half-Life keeps its own. Only
+                        // the retired 1280 "scaled" scheme is removed here.
+                        String[] csLayouts = {
+                                prefix + "BackgroundScheme.txt"
+                        };
+                        for( String rel : csLayouts ) {
+                                File f = new File( dest, rel );
+                                if( f.isFile() && f.delete())
+                                        stale++;
+                        }
+
                         prefs.edit().putString( "menu_art_version", STAMP ).apply();
-                        Log.i( TAG, "[A7] build139: menu background art refreshed ("
+                        Log.i( TAG, "[A7] build142: menu background art refreshed ("
                                 + written + " shipped written, " + stale
                                 + " stale removed)" );
                 } catch( Throwable t ) {
                         // no stamp on failure -> retries on the next launch
-                        Log.w( TAG, "[A7] build139: menu background art refresh failed", t );
+                        Log.w( TAG, "[A7] build142: menu background art refresh failed", t );
                 }
         }
 
@@ -1935,18 +1957,16 @@ public class MainActivity extends Activity {
                         public void run() {
                                 int g = selectedGame[0];
 
-                                pickCs.setBackgroundResource(
-                                        g == 0 ? R.drawable.tile_selected : R.drawable.tile_idle );
-                                ((Button) pickCs).setTextColor(
-                                        g == 0 ? 0xFFFFFFFF : 0xFFAEB7C6 );
-                                pickHl.setBackgroundResource(
-                                        g == 1 ? R.drawable.tile_selected : R.drawable.tile_idle );
-                                ((Button) pickHl).setTextColor(
-                                        g == 1 ? 0xFFFFFFFF : 0xFFAEB7C6 );
-                                pickCz.setBackgroundResource(
-                                        g == 2 ? R.drawable.tile_selected : R.drawable.tile_idle );
-                                ((Button) pickCz).setTextColor(
-                                        g == 2 ? 0xFFFFFFFF : 0xFFAEB7C6 );
+                                // build 73 cover selector: official Steam cover art
+                                pickCs.setBackgroundResource( g == 0
+                                        ? R.drawable.game_cover_cs_selected
+                                        : R.drawable.game_cover_cs_idle );
+                                pickHl.setBackgroundResource( g == 1
+                                        ? R.drawable.game_cover_hl_selected
+                                        : R.drawable.game_cover_hl_idle );
+                                pickCz.setBackgroundResource( g == 2
+                                        ? R.drawable.game_cover_cz_selected
+                                        : R.drawable.game_cover_cz_idle );
 
                                 detailTitle.setText( new int[] {
                                         R.string.game_card_cs, R.string.game_card_hl,
@@ -2128,7 +2148,7 @@ public class MainActivity extends Activity {
                 engineStatus.setText( engineOk
                         ? getString( R.string.status_installed )
                         : getString( R.string.status_missing ));
-                engineStatus.setTextColor( engineOk ? 0xFF8B93A3 : 0xFFFF6B61 );
+                engineStatus.setTextColor( engineOk ? 0xFF34D399 : 0xFFFB7185 );
                 if( engineIcon != null )
                         engineIcon.setImageResource( engineOk
                                 ? R.drawable.ic_check : R.drawable.ic_warn );
@@ -2148,7 +2168,7 @@ public class MainActivity extends Activity {
                 addonsStatus.setText( addonsOk
                         ? getString( R.string.status_installed )
                         : getString( R.string.status_will_install ));
-                addonsStatus.setTextColor( addonsOk ? 0xFF8B93A3 : 0xFFFFC25E );
+                addonsStatus.setTextColor( addonsOk ? 0xFF34D399 : 0xFFFBBF24 );
                 if( addonsIcon != null )
                         addonsIcon.setImageResource( addonsOk
                                 ? R.drawable.ic_check : R.drawable.ic_warn );

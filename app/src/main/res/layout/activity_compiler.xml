@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- build 74 compiler workspace: fixed header, independently scrolling
+     scripts list, sticky compile dock, independent build log. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -6,24 +8,46 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <ScrollView
+    <!-- ===== fixed header ===== -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="wrap_content"
+        android:background="@drawable/header_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingTop="12dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/icon_tile_blue">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/compiler_title_big"
+                android:src="@drawable/ic_code" />
+
+        </FrameLayout>
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="14dp">
+            android:layout_marginLeft="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/compiler_title_big"
-                android:textColor="#E8ECF4"
-                android:textSize="24sp"
+                android:textColor="#F8FAFC"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -31,74 +55,53 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="@string/compiler_sub"
-                android:textColor="#7E8CA0"
-                android:textSize="13sp" />
+                android:textColor="#8FA3BF"
+                android:textSize="10sp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:letterSpacing="0.14"
-                android:text="@string/compiler_section_scripts"
-                android:textColor="#7E8CA0"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+        </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="200dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/card_dark"
-                android:orientation="vertical"
-                android:padding="8dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/chip_bg"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.12"
+            android:paddingLeft="9dp"
+            android:paddingTop="5dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="5dp"
+            android:text="@string/compiler_badge"
+            android:textColor="#7DD3FC"
+            android:textSize="9sp"
+            android:textStyle="bold" />
 
-                <ListView
-                    android:id="@+id/compiler_scripts"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:choiceMode="multipleChoice"
-                    android:divider="#00000000"
-                    android:dividerHeight="5dp" />
+    </LinearLayout>
 
-            </LinearLayout>
+    <!-- ===== workspace ===== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingLeft="14dp"
+        android:paddingTop="12dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="6dp">
 
-            <TextView
-                android:id="@+id/compiler_selected"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:textColor="#B8A8E8"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/compiler_go"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/btn_gold"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/compiler_compile_sel"
-                android:textColor="#2A0F0C"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/compiler_go_all"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/btn_dark"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/compiler_compile_all"
-                android:textColor="#C9CFDB"
-                android:textSize="14sp" />
+        <!-- scripts card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/card_dark"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:padding="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginBottom="7dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -106,61 +109,162 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:letterSpacing="0.14"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.18"
+                    android:text="@string/compiler_section_scripts"
+                    android:textColor="#8FA3BF"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:background="@drawable/pill_ok" />
+
+            </LinearLayout>
+
+            <ListView
+                android:id="@+id/compiler_scripts"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:choiceMode="multipleChoice"
+                android:divider="#00000000"
+                android:dividerHeight="5dp"
+                android:scrollbars="vertical" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/compiler_selected"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#7DD3FC"
+            android:textSize="11sp" />
+
+        <!-- sticky compile dock -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/compiler_go"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginRight="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_gold"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.04"
+                android:stateListAnimator="@null"
+                android:text="@string/compiler_compile_sel"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/compiler_go_all"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginLeft="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_neutral"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.04"
+                android:stateListAnimator="@null"
+                android:text="@string/compiler_compile_all"
+                android:textColor="#F8FAFC"
+                android:textSize="13sp" />
+
+        </LinearLayout>
+
+        <!-- log card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1"
+            android:background="@drawable/log_bg"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="7dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.18"
                     android:text="@string/compiler_log_header"
-                    android:textColor="#7E8CA0"
-                    android:textSize="12sp" />
+                    android:textColor="#8FA3BF"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/compiler_copy"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:layout_marginRight="7dp"
+                    android:layout_height="30dp"
+                    android:layout_marginRight="6dp"
                     android:background="@drawable/btn_dark"
                     android:fontFamily="sans-serif-medium"
-                    android:minWidth="66dp"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
+                    android:minWidth="60dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:stateListAnimator="@null"
                     android:text="@string/compiler_copy"
-                    android:textColor="#C9CFDB"
-                    android:textSize="12sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10sp" />
 
                 <Button
                     android:id="@+id/compiler_clear"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
+                    android:layout_height="30dp"
                     android:background="@drawable/btn_dark"
                     android:fontFamily="sans-serif-medium"
-                    android:minWidth="66dp"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
+                    android:minWidth="60dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:stateListAnimator="@null"
                     android:text="@string/compiler_clear"
-                    android:textColor="#C9CFDB"
-                    android:textSize="12sp" />
+                    android:textColor="#CBD5E1"
+                    android:textSize="10sp" />
 
             </LinearLayout>
 
             <ScrollView
                 android:id="@+id/compiler_log_scroll"
                 android:layout_width="match_parent"
-                android:layout_height="190dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/log_bg"
-                android:padding="12dp">
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:scrollbars="vertical">
 
                 <TextView
                     android:id="@+id/compiler_log"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:textColor="#A8E6B8"
-                    android:textSize="11sp"
+                    android:textColor="#86EFAC"
+                    android:textSize="10sp"
                     android:typeface="monospace" />
 
             </ScrollView>
 
         </LinearLayout>
-    </ScrollView>
+
+    </LinearLayout>
 
     <!-- bottom tabs (shared with launcher/plugins) -->
     <include layout="@layout/tab_bar" />
