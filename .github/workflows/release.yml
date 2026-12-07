@@ -66,8 +66,14 @@ jobs:
             echo "No APK produced" >&2
             exit 1
           fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          echo "name=FreshStrike-${RELEASE_TAG}.apk" >> "$GITHUB_OUTPUT"
+          # Upload under the release name instead of Gradle's internal file
+          # name (app-git-release.apk). The in-app updater takes the first
+          # .apk asset of the release, and users should see a versioned name.
+          NAME="FreshStrike-${RELEASE_TAG}.apk"
+          cp "$APK" "$NAME"
+          echo "path=$NAME" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Uploading $NAME (from $APK, $(stat -c%s "$NAME") bytes)"
 
       - name: Publish pre-release
         uses: softprops/action-gh-release@v2
