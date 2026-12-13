@@ -32,7 +32,7 @@ permissions:
 
 env:
   PRIVATE_REPO: venomxtreme-cs/FreshStrike1.6-private
-  SOURCE_BRANCH: freshstrike-master
+  SOURCE_BRANCH: main
   RELEASE_TAG: ci-latest
   ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
   # Maven Central throttles shared runner IPs (HTTP 429); let Gradle retry.
