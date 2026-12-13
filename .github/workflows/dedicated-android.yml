@@ -1,0 +1,111 @@
+name: Build FreshStrike Dedicated
+
+# Dedicated server app build - a SEPARATE workflow from the game APK.
+#
+#   - source lives in the private repo (checked out with a read-only deploy key)
+#   - the build runs here, in the public repo (free Actions minutes)
+#   - the finished APK is published to the private rolling release (ci-latest),
+#     next to the game APK, so nothing becomes public
+#
+# Run it from Actions -> Build FreshStrike Dedicated -> Run workflow.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: freshstrike-dedicated-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: venomxtreme-cs/FreshStrike1.6-private
+  SOURCE_BRANCH: main
+  RELEASE_TAG: ci-latest
+  # Maven Central throttles shared runner IPs (HTTP 429); let Gradle retry.
+  GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
+
+jobs:
+  build-dedicated:
+    name: Build dedicated server APK (public) and publish to private release
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out private source (read-only deploy key)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: ${{ env.SOURCE_BRANCH }}
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+          fetch-depth: 1
+          path: source
+
+      - name: Record source commit
+        working-directory: source
+        run: |
+          echo "SRC_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "Building dedicated from ${PRIVATE_REPO}@${SOURCE_BRANCH} ($(git rev-parse --short HEAD))"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" \
+            "build-tools;36.0.0"
+          echo "Android SDK: ${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+      - name: Build dedicated APK (addons staged from the game tree)
+        working-directory: source
+        run: bash scripts/build-ci-linux.sh dedicated
+
+      - name: Locate and rename APK
+        id: apk
+        working-directory: source/dedicated-android
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "No dedicated APK produced" >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" \
+            | grep -E '^package:|^application-label:' || true
+          NAME="FreshStrike-Dedicated-$(date -u +%Y%m%d-%H%M)-${SRC_SHA::7}.apk"
+          cp "$APK" "$NAME"
+          echo "path=$NAME" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Built $NAME ($(stat -c%s "$NAME") bytes)"
+
+      - name: Publish to private release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        working-directory: source/dedicated-android
+        run: |
+          set -eux
+          gh release view "${RELEASE_TAG}" --repo "${PRIVATE_REPO}" > /dev/null 2>&1 || \
+            gh release create "${RELEASE_TAG}" \
+              --repo "${PRIVATE_REPO}" \
+              --prerelease \
+              --target "${SOURCE_BRANCH}" \
+              --title "FreshStrike CI builds" \
+              --notes "Rolling FreshStrike builds produced by GitHub Actions in the public repository ${GITHUB_REPOSITORY}. Release assets are not billed against the Actions artifact storage quota."
+
+          # keep only the newest two dedicated APKs in the rolling release
+          gh release view "${RELEASE_TAG}" --repo "${PRIVATE_REPO}" \
+            --json assets --jq '.assets[].name' \
+            | grep -E '^FreshStrike-Dedicated-.*\.apk$' | sort -r | tail -n +3 \
+            | while read -r old; do
+                [ -n "$old" ] && gh release delete-asset "${RELEASE_TAG}" "$old" --repo "${PRIVATE_REPO}" -y || true
+              done
+
+          gh release upload "${RELEASE_TAG}" "${{ steps.apk.outputs.path }}" \
+            --repo "${PRIVATE_REPO}" --clobber
+          echo "Published ${{ steps.apk.outputs.name }} to ${PRIVATE_REPO} release ${RELEASE_TAG}"
