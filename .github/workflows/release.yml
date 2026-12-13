@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 env:
-  PRIVATE_REPO: venomxtreme-cs/cs16fresh
+  PRIVATE_REPO: venomxtreme-cs/FreshStrike1.6-private
 
 jobs:
   build-release:
