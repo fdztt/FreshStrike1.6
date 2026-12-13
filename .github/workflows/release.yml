@@ -110,26 +110,6 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "Built $NAME ($(stat -c%s "$NAME") bytes)"
 
-      - name: Build dedicated server APK
-        working-directory: source
-        run: bash scripts/build-ci-linux.sh dedicated
-
-      - name: Locate and rename dedicated APK
-        id: dedicated
-        working-directory: source/dedicated-android
-        run: |
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "No dedicated APK produced" >&2
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" \
-            | grep -E '^package:|^application-label:' || true
-          NAME="FreshStrike-Dedicated-$(date -u +%Y%m%d-%H%M)-${SRC_SHA::7}.apk"
-          cp "$APK" "$NAME"
-          echo "path=$NAME" >> "$GITHUB_OUTPUT"
-          echo "Built $NAME ($(stat -c%s "$NAME") bytes)"
-
       - name: Publish to private release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -144,22 +124,14 @@ jobs:
               --title "FreshStrike CI builds" \
               --notes "Rolling FreshStrike builds produced by GitHub Actions in the public repository ${GITHUB_REPOSITORY}. Release assets are not billed against the Actions artifact storage quota."
 
-          # keep only the newest two APKs of each kind in the rolling release
+          # keep only the newest two APKs in the rolling release
           gh release view "${RELEASE_TAG}" --repo "${PRIVATE_REPO}" \
             --json assets --jq '.assets[].name' \
-            | grep -E '^FreshStrike-Dedicated-.*\.apk$' | sort -r | tail -n +3 \
-            | while read -r old; do
-                [ -n "$old" ] && gh release delete-asset "${RELEASE_TAG}" "$old" --repo "${PRIVATE_REPO}" -y || true
-              done
-
-          gh release view "${RELEASE_TAG}" --repo "${PRIVATE_REPO}" \
-            --json assets --jq '.assets[].name' \
-            | grep -E '^FreshStrike-[0-9].*\.apk$' | sort -r | tail -n +3 \
+            | grep -E '^FreshStrike-.*\.apk$' | sort -r | tail -n +3 \
             | while read -r old; do
                 [ -n "$old" ] && gh release delete-asset "${RELEASE_TAG}" "$old" --repo "${PRIVATE_REPO}" -y || true
               done
 
           gh release upload "${RELEASE_TAG}" "${{ steps.apk.outputs.path }}" \
-            "../dedicated-android/${{ steps.dedicated.outputs.path }}" \
             --repo "${PRIVATE_REPO}" --clobber
-          echo "Published ${{ steps.apk.outputs.name }} and the dedicated server APK to ${PRIVATE_REPO} release ${RELEASE_TAG}"
+          echo "Published ${{ steps.apk.outputs.name }} to ${PRIVATE_REPO} release ${RELEASE_TAG}"
