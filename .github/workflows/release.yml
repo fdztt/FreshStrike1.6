@@ -69,9 +69,24 @@ jobs:
 
       - name: Build release APK
         working-directory: source/FreshStrike1.6
+        env:
+          # Maven Central throttles shared GitHub runner IPs (HTTP 429), so let
+          # Gradle back off and retry the dependency downloads a few times.
+          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleGitRelease
+          for attempt in 1 2 3; do
+            echo "== gradle attempt $attempt =="
+            if ./gradlew --no-daemon assembleGitRelease; then
+              exit 0
+            fi
+            if [ "$attempt" = "3" ]; then
+              echo "build failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "build failed (attempt $attempt), retrying in 60s"
+            sleep 60
+          done
 
       - name: Locate and rename APK
         id: apk
