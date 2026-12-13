@@ -1,7 +1,15 @@
-name: Release FreshStrike
+name: Build and Publish to Private Release
 
-# Builds the APK from the committed sources + prebuilt jniLibs and publishes a
-# GitHub PRE-RELEASE. Trigger it by pushing a version tag, e.g.:
+# Builds the APK in the public repository (no Actions minute/artifact limits)
+# and publishes the finished APK to a release in the private repo
+# venomxtreme-cs/FreshStrike1.6-private.
+#
+# Storage policy: this workflow NEVER uses actions/upload-artifact. Build
+# artefacts are never stored publicly. The finished APK is streamed directly
+# to a release asset in the private repo via the gh CLI and a PAT stored as
+# the PRIVATE_REPO_TOKEN secret.
+#
+# Trigger it by pushing a version tag, e.g.:
 #     git tag -a v1.37.01 -m "FreshStrike v1.37.01"
 #     git push origin main --tags
 #
@@ -24,9 +32,10 @@ permissions:
 
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  PRIVATE_REPO: venomxtreme-cs/FreshStrike1.6-private
 
 jobs:
-  build-release:
+  build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
@@ -73,14 +82,24 @@ jobs:
           cp "$APK" "$NAME"
           echo "path=$NAME" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "Uploading $NAME (from $APK, $(stat -c%s "$NAME") bytes)"
+          echo "Built $NAME ($(stat -c%s "$NAME") bytes)"
 
-      - name: Publish pre-release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: FreshStrike ${{ env.RELEASE_TAG }}
-          prerelease: true
-          generate_release_notes: true
-          files: ${{ steps.apk.outputs.path }}
-          fail_on_unmatched_files: true
+      - name: Publish to private repo release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          set -eux
+          # Create the release in the private repo if it does not exist yet
+          gh release view "${RELEASE_TAG}" --repo "${PRIVATE_REPO}" > /dev/null 2>&1 || \
+            gh release create "${RELEASE_TAG}" \
+              --repo "${PRIVATE_REPO}" \
+              --prerelease \
+              --target "${GITHUB_SHA}" \
+              --title "FreshStrike ${RELEASE_TAG}" \
+              --notes "Built from public repo FreshStrike1.6 tag ${RELEASE_TAG}. Release assets are not billed against the Actions artifact storage quota."
+
+          # Upload the finished APK as a release asset (no upload-artifact,
+          # so nothing is ever stored publicly).
+          gh release upload "${RELEASE_TAG}" "${{ steps.apk.outputs.path }}" \
+            --repo "${PRIVATE_REPO}" --clobber
+          echo "Published ${{ steps.apk.outputs.name }} to ${PRIVATE_REPO} release ${RELEASE_TAG}"
