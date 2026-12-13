@@ -1,41 +1,50 @@
 name: Build FreshStrike APK
 
-# Builds the release APK in the public repository and publishes it as a
-# GitHub release here. Nothing is sent to any other repository.
+# Public build mirror for FreshStrike APKs (source stays private).
 #
-# Trigger it by pushing a version tag, e.g.:
-#     git tag -a v1.37.01 -m "FreshStrike v1.37.01"
-#     git push origin main --tags
+# Pattern copied from venomxtreme-cs/vx-client-build:
+#   - Source code stays in the private repo (venomxtreme-cs/cs16fresh)
+#   - The workflow checks out the private source with SRC_DEPLOY_KEY (read-only)
+#   - Build runs in public (free GitHub Actions minutes)
+#   - Signed APK is published to a release in the private repo via RELEASE_TOKEN
 #
-# The versionName comes from app/build.gradle ("1.37." + build-number.txt) and
-# the short git hash, so build-number.txt must contain 01 for v1.37.01.
+# Run from Actions → Build FreshStrike → Run workflow.
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag (e.g. v1.37.01)'
-        required: true
-        type: string
+
+concurrency:
+  group: freshstrike-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 env:
-  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  PRIVATE_REPO: venomxtreme-cs/cs16fresh
 
 jobs:
   build-release:
+    name: Build and publish FreshStrike APK
     runs-on: ubuntu-latest
+    timeout-minutes: 360
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # Check out the PRIVATE source using a read-only deploy key.
+      # The public repo itself only holds this workflow file.
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          repository: ${{ env.PRIVATE_REPO }}
+          ref: main
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+          path: cs16fresh-source
+
+      - name: Record source commit
+        working-directory: cs16fresh-source
+        run: |
+          echo "SRC_REPO=${{ env.PRIVATE_REPO }}" >> "$GITHUB_ENV"
+          echo "SRC_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "Building FreshStrike source $SRC_REPO@$SRC_SHA"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -43,12 +52,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          cache-dependency-path: cs16fresh-source/FreshStrike1.6/**/*.gradle*
 
-      # GitHub's ubuntu-latest image already ships the Android SDK, and
-      # android-actions/setup-android@v3 currently fails because it tries to
-      # install the removed "tools" package. Install only what we need via the
-      # preinstalled sdkmanager instead.
-      - name: Install SDK packages
+      - name: Install Android SDK packages
         run: |
           SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
@@ -56,40 +62,42 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build release APK
+        working-directory: cs16fresh-source/FreshStrike1.6
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleGitRelease
 
       - name: Locate APK
         id: apk
+        working-directory: cs16fresh-source/FreshStrike1.6
         run: |
           APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
           if [ -z "$APK" ]; then
             echo "No APK produced" >&2
             exit 1
           fi
-          # Upload under the release name instead of Gradle's internal file
-          # name (app-git-release.apk). The in-app updater takes the first
-          # .apk asset of the release, and users should see a versioned name.
-          NAME="FreshStrike-${RELEASE_TAG}.apk"
+          NAME="FreshStrike-${GITHUB_RUN_ID}.apk"
           cp "$APK" "$NAME"
           echo "path=$NAME" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "Built $NAME ($(stat -c%s "$NAME") bytes)"
 
-      - name: Create release and upload APK
+      - name: Publish to private repo release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        working-directory: cs16fresh-source/FreshStrike1.6
         run: |
           set -eux
-          # Create the release in THIS (public) repository
-          gh release view "${RELEASE_TAG}" > /dev/null 2>&1 || \
-            gh release create "${RELEASE_TAG}" \
+          # Create the release in the private repo if it does not exist yet
+          gh release view "ci-latest" --repo "${PRIVATE_REPO}" > /dev/null 2>&1 || \
+            gh release create "ci-latest" \
+              --repo "${PRIVATE_REPO}" \
               --prerelease \
-              --target "${GITHUB_SHA}" \
-              --title "FreshStrike ${RELEASE_TAG}" \
-              --notes "FreshStrike ${RELEASE_TAG}"
+              --target "${SRC_SHA}" \
+              --title "FreshStrike CI builds" \
+              --notes "Rolling FreshStrike CI builds produced by GitHub Actions in the public repo. Release assets are not billed against the Actions artifact storage quota."
 
           # Upload the finished APK as a release asset
-          gh release upload "${RELEASE_TAG}" "${{ steps.apk.outputs.path }}" --clobber
-          echo "Published ${{ steps.apk.outputs.name }} to release ${RELEASE_TAG}"
+          gh release upload "ci-latest" "${{ steps.apk.outputs.path }}" \
+            --repo "${PRIVATE_REPO}" --clobber
+          echo "Published ${{ steps.apk.outputs.name }} to ${PRIVATE_REPO} release ci-latest"
