@@ -10,6 +10,11 @@ name: Build FreshStrike
 #   - the finished APK is uploaded to a rolling release in the private repo
 #     (RELEASE_TOKEN), so neither the APK nor the build files are ever public
 #
+# The build is a real native build: scripts/build-ci-linux.sh (private repo)
+# fetches the pinned upstreams, applies our overlays, compiles engine + client
+# with NDK r29, stages the fresh .so files into the launcher jniLibs and
+# assembles the APK. The .so snapshot committed in jniLibs is only a fallback.
+#
 # No actions/upload-artifact anywhere: artifacts are quota-limited, release
 # assets are not. One rolling "ci-latest" release keeps disk usage flat.
 #
@@ -29,6 +34,9 @@ env:
   PRIVATE_REPO: venomxtreme-cs/FreshStrike1.6-private
   SOURCE_BRANCH: freshstrike-master
   RELEASE_TAG: ci-latest
+  ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
+  # Maven Central throttles shared runner IPs (HTTP 429); let Gradle retry.
+  GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
 
 jobs:
   build-release:
@@ -43,7 +51,7 @@ jobs:
           repository: ${{ env.PRIVATE_REPO }}
           ref: ${{ env.SOURCE_BRANCH }}
           ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
-          fetch-depth: 0
+          fetch-depth: 1
           path: source
 
       - name: Record source commit
@@ -52,41 +60,35 @@ jobs:
           echo "SRC_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "Building ${PRIVATE_REPO}@${SOURCE_BRANCH} ($(git rev-parse --short HEAD))"
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17 (engine + client)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up JDK 21 (launcher)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
-          cache-dependency-path: source/FreshStrike1.6/**/*.gradle*
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK packages and NDK r29
         run: |
           SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" \
+            "build-tools;36.0.0" "cmake;3.22.1" "ndk;29.0.14206865"
+          ls "$ANDROID_NDK_HOME" > /dev/null
+          echo "ccache: $(ccache --version 2>/dev/null | head -n 1 || echo absent)"
 
-      - name: Build release APK
-        working-directory: source/FreshStrike1.6
-        env:
-          # Maven Central throttles shared GitHub runner IPs (HTTP 429), so let
-          # Gradle back off and retry the dependency downloads a few times.
-          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
-        run: |
-          chmod +x gradlew
-          for attempt in 1 2 3; do
-            echo "== gradle attempt $attempt =="
-            if ./gradlew --no-daemon assembleGitRelease; then
-              exit 0
-            fi
-            if [ "$attempt" = "3" ]; then
-              echo "build failed after 3 attempts" >&2
-              exit 1
-            fi
-            echo "build failed (attempt $attempt), retrying in 60s"
-            sleep 60
-          done
+      - name: Build native engine + client and stage libs
+        working-directory: source
+        run: bash scripts/build-ci-linux.sh natives
+
+      - name: Build launcher APK
+        working-directory: source
+        run: bash scripts/build-ci-linux.sh apk
 
       - name: Locate and rename APK
         id: apk
