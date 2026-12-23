@@ -1,83 +1,49 @@
-name: Build FreshStrike (private)
+name: Build FreshStrike APK
 
-# Put this file in the PRIVATE repo: .github/workflows/build.yml
-# No deploy key needed, the workflow checks out its own repository.
+# Packages the APK from the prebuilt .so files in app/src/main/jniLibs.
+# No secrets and no private repo needed.
 
 on:
   workflow_dispatch:
 
-concurrency:
-  group: freshstrike-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
-  contents: write   # needed to publish the release in this repo
-
-env:
-  RELEASE_TAG: ci-latest
-  ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
-  GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
+  contents: write   # needed to publish the release
 
 jobs:
   build:
     name: Build FreshStrike APK
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17 (engine + client)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up JDK 21 (launcher)
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Android SDK packages and NDK r29
+      - name: Install Android SDK packages
         run: |
-          SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" \
-            "build-tools;36.0.0" "cmake;3.22.1" "ndk;29.0.14206865"
-          ls "$ANDROID_NDK_HOME" > /dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Build native engine + client
-        env:
-          # RELEASE_TOKEN is only needed if the engine/client forks are private
-          GH_SRC_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-        run: bash scripts/build-ci-linux.sh natives
-
-      - name: Build launcher APK
-        run: bash scripts/build-ci-linux.sh apk
+      - name: Build APK
+        run: bash ./gradlew assembleGitRelease --no-daemon
 
       - name: Publish to release
-        working-directory: FreshStrike1.6
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
-          if [ -z "$APK" ]; then echo "No APK produced" >&2; exit 1; fi
           NAME="FreshStrike-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}.apk"
-          cp "$APK" "$NAME"
+          cp app/build/outputs/apk/git/release/app-git-release.apk "$NAME"
 
-          gh release view "$RELEASE_TAG" > /dev/null 2>&1 || \
-            gh release create "$RELEASE_TAG" --prerelease --target "$GITHUB_SHA" \
+          gh release view ci-latest > /dev/null 2>&1 || \
+            gh release create ci-latest --prerelease --target "$GITHUB_SHA" \
               --title "FreshStrike CI builds" --notes "Rolling CI builds."
 
-          gh release upload "$RELEASE_TAG" "$NAME" --clobber
-
-          # keep only the newest two APKs
-          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' \
-            | grep -E '^FreshStrike-.*\.apk$' | sort -r | tail -n +3 \
-            | while read -r old; do
-                gh release delete-asset "$RELEASE_TAG" "$old" -y || true
-              done
+          gh release upload ci-latest "$NAME" --clobber
